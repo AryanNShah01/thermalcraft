@@ -126,7 +126,11 @@ function ShelterMesh() {
 export default function ShelterViewport() {
   return (
     <div className="w-full h-full">
-      <Canvas shadows camera={{ position: [3.2, 2.4, 3.6], fov: 42 }}>
+      <Canvas
+        shadows
+        camera={{ position: [3.2, 2.4, 3.6], fov: 42 }}
+        gl={{ preserveDrawingBuffer: true }}
+      >
         <color attach="background" args={['#0a0e1a']} />
         <ambientLight intensity={0.55} />
         <directionalLight
