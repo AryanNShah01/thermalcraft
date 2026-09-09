@@ -115,6 +115,16 @@ Returns readiness of the Python simulation environment and ANSYS MAPDL.
 ### 2.2 `POST /simulate`
 Executes finite element thermal simulation in ANSYS MAPDL and returns structured physical field results.
 
+> **Note**: the request/response shapes below describe the internal
+> `physics_engine.py` dataclasses one layer *inside* the FastAPI service —
+> useful for understanding what the solver itself consumes. The actual HTTP
+> wire contract at this endpoint is the flatter `SimulationRequest`/
+> `SimulationResponse` Pydantic models in `Ansys simulation/api/schemas.py`
+> (`materialCombo`, `orientation`, `size`, `shape`, `region`, `season`, plus
+> optional overrides like `ambient_temp_c`) — that's what
+> `server/services/ansysClient.js` actually sends and what `api/service.py`
+> maps onto the deeper shape shown here before invoking the solver.
+
 **Request Body (`SimulationRequest`)**:
 ```json
 {

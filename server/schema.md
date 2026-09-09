@@ -56,18 +56,32 @@ call fails.
 }
 ```
 
-## `GET /api/simulation-result?materialCombo=&orientation=&size=&shape=&region=&season=&openings=`
+## `GET /api/simulation-result?materialCombo=&orientation=&size=&shape=&region=&season=&openings=&climateOverride=`
 
 `materialCombo` is one or more material ids joined with `+`
 (e.g. `pcm+rammed-earth` for a two-layer composite wall). `openings` is a
 JSON-encoded string: `{"doors":1,"windows":2,"ventilation":"medium"}`
 (`ventilation` is one of `low`/`medium`/`high`).
 
+`climateOverride` is an optional JSON-encoded string letting the user
+substitute a live-typed reading for any subset of the site's climate values:
+`{"avgTemp":-25,"solarIrradiance":1800,"windSpeed":10,"cloudCover":20}`. Any
+field left `null`/omitted keeps the region+season-derived value. When
+present, the 24h ambient-temperature and solar-flux curves are shifted/scaled
+to match rather than replaced with a flat line, and the response's `source`
+becomes `"user-override"`. Precomputed cases are skipped in this case (they
+can't reflect an arbitrary custom reading), so this always goes through
+either a live ANSYS call (with the override mapped onto its
+`ambient_temp_c`/`solar_irradiance_peak_w_m2`/`wind_speed_m_s` fields) or the
+formulaic mock generator.
+
 ## `POST /api/run-simulation`
 
-Same params, sent as a JSON body (`openings` as a plain object, not a JSON
-string) instead of a query string. Simulates a 1-2s delay (standing in for
-wherever the real computation happens), persists the run to the SQLite run
+Same params, sent as a JSON body (`openings`/`climateOverride` as plain
+objects, not JSON strings) instead of a query string. In `mock` mode,
+simulates a 1-2s delay (standing in for wherever the real computation
+happens); in `ansys-live` mode (default) it calls the ANSYS FastAPI service
+directly with no artificial delay. Persists the run to the SQLite run
 history, then responds with the same shape as `simulation-result`.
 
 ## `GET /api/compare?region=&season=&size=&openings=`
@@ -113,24 +127,29 @@ Returns the most recent persisted simulation runs (SQLite, `server/data/history.
 }
 ```
 
-`source` is `"mock"` today. Later values: `"database"` | `"ansys-live"` |
-`"interpolated"` — the UI can show a small badge for it without any other
-change.
+`source` values in practice: `"ansys-live"` (real PyMAPDL solve),
+`"mock"` (precomputed case or the formulaic generator), or
+`"user-override"` (formulaic generator run against a user-typed climate
+reading instead of the live/derived one). The UI shows a small badge for
+this in the top bar without any other change needed.
 
-## Swappable internals
+## Swappable internals — implemented
 
-`services/simulationService.js` exports `getResult(params)`. Right now it
-looks up a precomputed object in `mockData/simulationResults.json`, falling
-back to a seeded formulaic generator for combos that aren't precomputed.
-Later, swap only the body of `getResult`:
+`services/simulationService.js` exports `getResult(params)`. This is no
+longer a "later" TODO — it's live:
 
-```js
-// TODO: swap this function's internals for a DB query or ANSYS-triggered
-// result — signature and return shape must not change.
-export async function getResult(params) {
-  return await db.query(...);       // or
-  return await triggerAnsysRun(...);
-}
-```
+1. If `SIMULATION_MODE=ansys-live` (default, see `config.js`), it calls
+   `services/ansysClient.js`, which POSTs to the FastAPI microservice
+   (`Ansys simulation/api/`) running the real PyMAPDL thermal FEA solve. On
+   any failure (service down, timeout, error), it falls back to step 2
+   automatically — verified to resolve in ~250ms when the service is simply
+   not running, not a hung timeout.
+2. Otherwise (or on ANSYS failure), it looks up a precomputed object in
+   `mockData/simulationResults.json`, or — if that combo isn't precomputed,
+   or a `climateOverride` is active — runs the seeded formulaic generator
+   (`generateMockResult`) against a live-fetched climate profile
+   (`services/weatherService.js`, sourced from Open-Meteo).
 
-The route handlers in `routes/api.js` never change.
+Either way, the result is passed through `services/resultAdapter.js`, which
+enforces the frozen shape below regardless of which path produced it. The
+route handlers in `routes/api.js` never change when the source changes.

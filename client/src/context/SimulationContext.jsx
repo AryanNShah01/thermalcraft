@@ -46,6 +46,23 @@ export function SimulationProvider({ children }) {
   const [materials, setMaterials] = useState([]);
   const [climate, setClimate] = useState(null);
 
+  // User-typed overrides for the live-fetched climate readout — null means
+  // "use the live/derived value". Cleared whenever region/season changes so
+  // a stale override from a different site doesn't silently carry over.
+  const [climateOverride, setClimateOverride] = useState({
+    avgTemp: null,
+    solarIrradiance: null,
+    windSpeed: null,
+    cloudCover: null,
+  });
+  const setClimateOverrideField = useCallback((field, value) => {
+    setClimateOverride((prev) => ({ ...prev, [field]: value }));
+  }, []);
+  const hasClimateOverride = useMemo(
+    () => Object.values(climateOverride).some((v) => v !== null && v !== undefined),
+    [climateOverride]
+  );
+
   // Wall layers: ordered list of { uid, materialId }, supports composite walls.
   const [wallLayers, setWallLayers] = useState([]);
   const [appliedMaterialCombo, setAppliedMaterialCombo] = useState('rammed-earth');
@@ -71,9 +88,11 @@ export function SimulationProvider({ children }) {
     fetchHistory(10).then(setHistory);
   }, []);
 
-  // Re-fetch the climate profile whenever region/season changes.
+  // Re-fetch the climate profile whenever region/season changes, and drop
+  // any manual override — it belonged to the previous site's readings.
   useEffect(() => {
     fetchClimate(region, season).then(setClimate);
+    setClimateOverride({ avgTemp: null, solarIrradiance: null, windSpeed: null, cloudCover: null });
   }, [region, season]);
 
   useEffect(() => {
@@ -88,10 +107,19 @@ export function SimulationProvider({ children }) {
 
   const fetchResultFor = useCallback(
     async (materialCombo) => {
-      const data = await fetchSimulationResult({ materialCombo, orientation, size, shape, region, season, openings });
+      const data = await fetchSimulationResult({
+        materialCombo,
+        orientation,
+        size,
+        shape,
+        region,
+        season,
+        openings,
+        climateOverride: hasClimateOverride ? climateOverride : undefined,
+      });
       setResult(data);
     },
-    [orientation, size, shape, region, season, openings]
+    [orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride]
   );
 
   const loadComparison = useCallback(async () => {
@@ -105,11 +133,11 @@ export function SimulationProvider({ children }) {
   }, [region, season, size, openings]);
 
   // Load an initial result as soon as materials are ready, and whenever
-  // region/season/size/shape/orientation/openings change.
+  // region/season/size/shape/orientation/openings/climate override change.
   useEffect(() => {
     if (wallLayers.length) fetchResultFor(comboKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [materials.length, region, season, size, shape, orientation, openings]);
+  }, [materials.length, region, season, size, shape, orientation, openings, climateOverride]);
 
   // Re-run the optimization/comparison sweep whenever the site/geometry context changes.
   useEffect(() => {
@@ -141,7 +169,16 @@ export function SimulationProvider({ children }) {
       setProgress((p) => Math.min(92, p + Math.random() * 18 + 6));
     }, 180);
     try {
-      const data = await runSimulation({ materialCombo: comboKey, orientation, size, shape, region, season, openings });
+      const data = await runSimulation({
+        materialCombo: comboKey,
+        orientation,
+        size,
+        shape,
+        region,
+        season,
+        openings,
+        climateOverride: hasClimateOverride ? climateOverride : undefined,
+      });
       setAppliedMaterialCombo(comboKey);
       setProgress(100);
       setResult(data);
@@ -153,7 +190,7 @@ export function SimulationProvider({ children }) {
         setProgress(0);
       }, 350);
     }
-  }, [comboKey, orientation, size, shape, region, season, openings]);
+  }, [comboKey, orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride]);
 
   const value = {
     regions,
@@ -182,6 +219,9 @@ export function SimulationProvider({ children }) {
 
     materials,
     climate,
+    climateOverride,
+    setClimateOverrideField,
+    hasClimateOverride,
 
     wallLayers,
     addLayer,

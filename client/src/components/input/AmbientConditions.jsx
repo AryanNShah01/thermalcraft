@@ -1,6 +1,6 @@
 import { LineChart, Line, BarChart, Bar, ResponsiveContainer, YAxis } from 'recharts';
 import Panel from '../common/Panel';
-import { ReadoutField } from '../common/Field';
+import { EditableReadoutField } from '../common/Field';
 import { useSimulation } from '../../context/SimulationContext';
 
 function toChartData(series) {
@@ -9,7 +9,7 @@ function toChartData(series) {
 }
 
 export default function AmbientConditions() {
-  const { climate } = useSimulation();
+  const { climate, climateOverride, setClimateOverrideField, hasClimateOverride } = useSimulation();
   if (!climate) return null;
 
   const tempData = toChartData(climate.ambientTemp);
@@ -19,12 +19,47 @@ export default function AmbientConditions() {
   }));
 
   return (
-    <Panel title="Ambient Conditions">
+    <Panel
+      title="Ambient Conditions"
+      action={
+        hasClimateOverride ? (
+          <span className="text-[10px] text-accent-teal">Custom reading</span>
+        ) : (
+          <span className="text-[10px] text-slate-500">Live — click a value to override</span>
+        )
+      }
+    >
       <div className="grid grid-cols-2 gap-2 mb-3">
-        <ReadoutField label="Avg Temp" value={climate.avgTemp.toFixed(1)} unit="°C" />
-        <ReadoutField label="Solar Irradiance" value={climate.solarIrradiance} unit="kWh/m²/y" />
-        <ReadoutField label="Wind Speed" value={climate.windSpeed} unit="m/s" />
-        <ReadoutField label="Cloud Cover" value={climate.cloudCover} unit="%" />
+        <EditableReadoutField
+          label="Avg Temp"
+          value={Number(climate.avgTemp.toFixed(1))}
+          unit="°C"
+          overrideValue={climateOverride.avgTemp}
+          onOverrideChange={(v) => setClimateOverrideField('avgTemp', v)}
+        />
+        <EditableReadoutField
+          label="Solar Irradiance"
+          value={climate.solarIrradiance}
+          unit="kWh/m²/y"
+          step={10}
+          overrideValue={climateOverride.solarIrradiance}
+          onOverrideChange={(v) => setClimateOverrideField('solarIrradiance', v)}
+        />
+        <EditableReadoutField
+          label="Wind Speed"
+          value={climate.windSpeed}
+          unit="m/s"
+          overrideValue={climateOverride.windSpeed}
+          onOverrideChange={(v) => setClimateOverrideField('windSpeed', v)}
+        />
+        <EditableReadoutField
+          label="Cloud Cover"
+          value={climate.cloudCover}
+          unit="%"
+          step={1}
+          overrideValue={climateOverride.cloudCover}
+          onOverrideChange={(v) => setClimateOverrideField('cloudCover', v)}
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-2">

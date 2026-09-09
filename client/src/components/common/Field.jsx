@@ -35,3 +35,50 @@ export function ReadoutField({ label, value, unit }) {
     </div>
   );
 }
+
+/**
+ * Like ReadoutField, but the value can be overridden with a live user-typed
+ * reading. `value` is the live/derived value shown when not overridden;
+ * `overrideValue` (number|null) is the current user override, if any.
+ */
+export function EditableReadoutField({ label, value, unit, overrideValue, onOverrideChange, step = 0.1 }) {
+  const isOverridden = overrideValue !== null && overrideValue !== undefined;
+  const displayValue = isOverridden ? overrideValue : value;
+
+  return (
+    <div
+      className={`bg-[#0d1224] border rounded px-2.5 py-1.5 ${
+        isOverridden ? 'border-accent-teal/60' : 'border-panel-border'
+      }`}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] text-slate-500 uppercase tracking-wide">{label}</span>
+        {isOverridden ? (
+          <button
+            type="button"
+            onClick={() => onOverrideChange(null)}
+            title="Reset to live reading"
+            className="text-[9px] text-accent-teal hover:text-accent-blue leading-none"
+          >
+            ↺ live
+          </button>
+        ) : (
+          <span className="text-[9px] text-slate-600 leading-none">editable</span>
+        )}
+      </div>
+      <div className="flex items-center gap-0.5">
+        <input
+          type="number"
+          step={step}
+          value={displayValue ?? ''}
+          onChange={(e) => {
+            const raw = e.target.value;
+            onOverrideChange(raw === '' ? null : Number(raw));
+          }}
+          className="w-full bg-transparent text-sm text-slate-100 font-medium tabular-nums focus:outline-none focus:text-accent-teal"
+        />
+        {unit && <span className="text-slate-400 text-xs whitespace-nowrap">{unit}</span>}
+      </div>
+    </div>
+  );
+}

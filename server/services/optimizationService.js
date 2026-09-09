@@ -11,6 +11,8 @@
 import materials from '../mockData/materials.json' with { type: 'json' };
 import { computeCombinedFactor, computeOpeningsLossFactor, normalizeOpenings } from './simulationService.js';
 
+const materialsById = Object.fromEntries(materials.map((m) => [m.id, m]));
+
 const SHAPES = ['dome', 'rectangular', 'custom'];
 const ORIENTATIONS = ['south', 'east', 'west', 'north'];
 
@@ -24,10 +26,12 @@ const MATERIAL_COMBOS = [
   'pu-foam+pcm',
 ];
 
+// Uses each material's own display `name` (e.g. "PCM", "PU Foam") instead of
+// title-casing the id, so acronyms don't get mangled into "Pcm" / "Pu Foam".
 function labelForCombo({ materialCombo, orientation, shape }) {
   const matLabel = materialCombo
     .split('+')
-    .map((id) => id.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()))
+    .map((id) => materialsById[id]?.name || id)
     .join(' + ');
   const shapeLabel = shape[0].toUpperCase() + shape.slice(1);
   const orientationLabel = orientation[0].toUpperCase() + orientation.slice(1);

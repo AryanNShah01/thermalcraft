@@ -45,6 +45,25 @@ export async function requestAnsysSimulation(params) {
   // More doors/windows increase infiltration on top of the ventilation-level baseline.
   const airChangesPerHour = Number((baseAch * (1 + doors * 0.05 + windows * 0.03)).toFixed(2));
 
+  // User-typed climate override, if any — maps onto the FastAPI schema's
+  // optional override fields (ambient_temp_c etc.), which take precedence
+  // over the region/season-derived climate on the physics side.
+  const climateOverride = params.climateOverride || {};
+  const overrideFields = {};
+  if (Number.isFinite(Number(climateOverride.avgTemp))) {
+    overrideFields.ambient_temp_c = Number(climateOverride.avgTemp);
+  }
+  if (Number.isFinite(Number(climateOverride.solarIrradiance))) {
+    // Rough peak-irradiance approximation from an annualized kWh/m²/y figure
+    // (divide by days/year and an effective ~5.5 peak-sun-hours/day).
+    overrideFields.solar_irradiance_peak_w_m2 = Number(
+      ((Number(climateOverride.solarIrradiance) / 365 / 5.5) * 1000).toFixed(0)
+    );
+  }
+  if (Number.isFinite(Number(climateOverride.windSpeed))) {
+    overrideFields.wind_speed_m_s = Number(climateOverride.windSpeed);
+  }
+
   const payload = {
     materialCombo: params.materialCombo || 'rammed-earth',
     orientation: params.orientation || 'south',
@@ -53,6 +72,7 @@ export async function requestAnsysSimulation(params) {
     region: params.region || 'ladakh',
     season: params.season || 'winter',
     air_changes_per_hour: airChangesPerHour,
+    ...overrideFields,
   };
 
   const response = await fetch(url, {

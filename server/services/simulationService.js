@@ -80,11 +80,63 @@ export function computeOpeningsLossFactor(openings) {
 }
 
 /**
+ * Applies a user-typed climate override on top of the live/derived climate
+ * profile — e.g. "I measured -25°C here right now" instead of the archived
+ * average. Never mutates the cached profile from weatherService (it's
+ * shared across requests); returns a fresh object. The 24h curves are
+ * shifted/scaled rather than replaced with a flat line, so the diurnal
+ * shape from the real data is preserved under the new reading.
+ */
+export function applyClimateOverride(climate, override) {
+  if (!override) return climate;
+  const hasAny = ['avgTemp', 'solarIrradiance', 'windSpeed', 'cloudCover'].some(
+    (k) => override[k] !== null && override[k] !== undefined && Number.isFinite(Number(override[k]))
+  );
+  if (!hasAny) return climate;
+
+  const next = {
+    ...climate,
+    ambientTemp: { ...climate.ambientTemp, values: [...climate.ambientTemp.values] },
+    solarFlux: { ...climate.solarFlux, values: [...climate.solarFlux.values] },
+  };
+
+  if (Number.isFinite(Number(override.avgTemp))) {
+    const delta = Number(override.avgTemp) - climate.avgTemp;
+    next.avgTemp = Number(override.avgTemp);
+    next.ambientTemp.values = next.ambientTemp.values.map((v) => Number((v + delta).toFixed(1)));
+  }
+  if (Number.isFinite(Number(override.solarIrradiance)) && climate.solarIrradiance > 0) {
+    const ratio = Number(override.solarIrradiance) / climate.solarIrradiance;
+    next.solarIrradiance = Number(override.solarIrradiance);
+    next.solarFlux.values = next.solarFlux.values.map((v) => Math.round(v * ratio));
+  }
+  if (Number.isFinite(Number(override.windSpeed))) {
+    next.windSpeed = Number(override.windSpeed);
+  }
+  if (Number.isFinite(Number(override.cloudCover))) {
+    next.cloudCover = Number(override.cloudCover);
+  }
+  next.label = `${climate.label} (custom reading)`;
+  next.source = 'user-override';
+  return next;
+}
+
+/**
  * Formulaic fallback generator — used only when a combo isn't in the
  * precomputed mock dataset and ANSYS is offline/disabled. Produces plausible,
  * deterministic (seeded by comboKey) numbers so the same inputs always return
  * the same result.
  */
+// Ladakh-winter ambient average the original indoor-temp constants below
+// were tuned against. Indoor temp is expressed as an offset from this
+// reference, scaled by how exposed the shelter is (insulation + openings),
+// so a colder/warmer climate override or a different region/season
+// actually moves the *inside* prediction — not just the outside line.
+const REFERENCE_AMBIENT_C = -18.2;
+// Ladakh-winter solar irradiance (kWh/m²/y) the base solar-energy formula
+// below was tuned against — same role as REFERENCE_AMBIENT_C above.
+const REFERENCE_SOLAR_IRRADIANCE = 1950;
+
 function generateMockResult(comboKey, params, climate, mostEfficientCombo) {
   const { materialCombo, orientation, size, shape, openings } = params;
   const rand = seededRandom(comboKey);
@@ -93,7 +145,14 @@ function generateMockResult(comboKey, params, climate, mostEfficientCombo) {
 
   const ambientValues = climate.ambientTemp.values;
 
-  const nightBase = -4 + combinedFactor * 20 + (rand() - 0.5) * 2;
+  // Better insulated / fewer openings -> less coupled to ambient swings.
+  const ambientSensitivity = Math.min(
+    0.85,
+    Math.max(0.2, 0.3 + (1 - insulationScore) * 0.4 + (openingsLossFactor - 1) * 0.15)
+  );
+  const ambientDelta = (climate.avgTemp - REFERENCE_AMBIENT_C) * ambientSensitivity;
+
+  const nightBase = -4 + combinedFactor * 20 + ambientDelta + (rand() - 0.5) * 2;
   const dayBase = nightBase + 10 + combinedFactor * 4;
 
   const insideValues = ambientValues.map((_, i) => {
@@ -102,9 +161,16 @@ function generateMockResult(comboKey, params, climate, mostEfficientCombo) {
     return Number((nightBase + (dayBase - nightBase) * dayCurve).toFixed(1));
   });
 
-  const totalSolarKwh = Number((38 + combinedFactor * 14 + rand() * 4).toFixed(1));
+  // Scale total captured solar energy by how sunny the site actually is
+  // (relative to the Ladakh-winter reference the base formula was tuned
+  // against), then distribute it across the day using the site's actual
+  // hourly solar-flux shape — so a solar-irradiance override (or a
+  // different region/season) moves both the total and the curve.
+  const solarRatio = climate.solarIrradiance > 0 ? climate.solarIrradiance / REFERENCE_SOLAR_IRRADIANCE : 1;
+  const totalSolarKwh = Number(((38 + combinedFactor * 14 + rand() * 4) * solarRatio).toFixed(1));
+  const solarFluxSum = climate.solarFlux.values.reduce((a, b) => a + b, 0) || 1;
   const solarValues = climate.solarFlux.values.map((v) =>
-    Number(((v / 1000) * (totalSolarKwh / 46.8)).toFixed(2))
+    Number(((v / solarFluxSum) * totalSolarKwh).toFixed(2))
   );
 
   const baseHeatLoss = 60 * (1 - insulationScore * 0.6);
@@ -150,6 +216,9 @@ function generateMockResult(comboKey, params, climate, mostEfficientCombo) {
  */
 export async function getResult(params = {}) {
   const comboKey = buildComboKey(params);
+  const hasClimateOverride =
+    params.climateOverride &&
+    Object.values(params.climateOverride).some((v) => v !== null && v !== undefined && Number.isFinite(Number(v)));
 
   // Live ANSYS Simulation Path
   if (config.simulationMode === 'ansys-live') {
@@ -161,16 +230,19 @@ export async function getResult(params = {}) {
     }
   }
 
-  // Precomputed or Formulaic Fallback Path
-  if (precomputedResults[comboKey]) {
+  // Precomputed cases don't know about a custom climate reading — skip them
+  // and go straight to the formulaic generator so the override actually
+  // shows up in the result.
+  if (!hasClimateOverride && precomputedResults[comboKey]) {
     return formatSimulationResult(precomputedResults[comboKey], 'mock');
   }
 
-  const climate = await getClimateProfile(params.region, params.season);
+  const liveClimate = await getClimateProfile(params.region, params.season);
+  const climate = hasClimateOverride ? applyClimateOverride(liveClimate, params.climateOverride) : liveClimate;
   const { findBestCombo } = await import('./optimizationService.js');
   const best = await findBestCombo(params);
   const mockGenerated = generateMockResult(comboKey, params, climate, best?.label);
-  return formatSimulationResult(mockGenerated, 'mock');
+  return formatSimulationResult(mockGenerated, hasClimateOverride ? 'user-override' : 'mock');
 }
 
 export function getMaterials() {

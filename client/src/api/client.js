@@ -26,15 +26,24 @@ export async function fetchClimate(region, season) {
 }
 
 /** @returns {Promise<import('./schema').SimulationResult>} */
-export async function fetchSimulationResult({ materialCombo, orientation, size, shape, region, season, openings }) {
+export async function fetchSimulationResult({ materialCombo, orientation, size, shape, region, season, openings, climateOverride }) {
   const { data } = await http.get('/simulation-result', {
-    params: { materialCombo, orientation, size, shape, region, season, openings: openings ? JSON.stringify(openings) : undefined },
+    params: {
+      materialCombo,
+      orientation,
+      size,
+      shape,
+      region,
+      season,
+      openings: openings ? JSON.stringify(openings) : undefined,
+      climateOverride: climateOverride ? JSON.stringify(climateOverride) : undefined,
+    },
   });
   return data;
 }
 
 /** @returns {Promise<import('./schema').SimulationResult>} */
-export async function runSimulation({ materialCombo, orientation, size, shape, region, season, openings }) {
+export async function runSimulation({ materialCombo, orientation, size, shape, region, season, openings, climateOverride }) {
   const { data } = await http.post('/run-simulation', {
     materialCombo,
     orientation,
@@ -43,6 +52,7 @@ export async function runSimulation({ materialCombo, orientation, size, shape, r
     region,
     season,
     openings,
+    climateOverride,
   });
   return data;
 }

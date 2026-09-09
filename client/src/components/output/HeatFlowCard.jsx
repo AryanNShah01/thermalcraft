@@ -10,10 +10,11 @@ export default function HeatFlowCard() {
 
   const { roofW, wallW, openingsW } = result.heatFlow;
   const totalW = roofW + wallW + openingsW;
+  const pct = (w) => (totalW > 0 ? Math.round((w / totalW) * 100) : 0);
   const data = [
-    { part: 'Roof', watts: roofW },
-    { part: 'Wall', watts: wallW },
-    { part: 'Openings', watts: openingsW },
+    { part: 'Roof', watts: roofW, percent: pct(roofW) },
+    { part: 'Wall', watts: wallW, percent: pct(wallW) },
+    { part: 'Openings', watts: openingsW, percent: pct(openingsW) },
   ];
 
   return (
@@ -34,6 +35,7 @@ export default function HeatFlowCard() {
             <div className="text-sm font-semibold tabular-nums" style={{ color: COLORS[d.part] }}>
               {d.watts}W
             </div>
+            <div className="text-[9px] text-slate-500 tabular-nums">{d.percent}%</div>
           </div>
         ))}
       </div>
@@ -45,7 +47,7 @@ export default function HeatFlowCard() {
             <YAxis type="category" dataKey="part" tick={{ fontSize: 9, fill: '#94a3b8' }} tickLine={false} axisLine={false} width={54} />
             <Tooltip
               contentStyle={{ background: '#12182b', border: '1px solid #26304f', fontSize: 11 }}
-              formatter={(v) => [`${v} W`, 'Heat loss']}
+              formatter={(v, _name, item) => [`${v} W (${item.payload.percent}%)`, 'Heat loss']}
             />
             <Bar dataKey="watts" radius={[0, 3, 3, 0]}>
               {data.map((d) => (

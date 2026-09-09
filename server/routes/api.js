@@ -7,7 +7,7 @@ import { config } from '../config.js';
 
 const router = Router();
 
-function parseOpenings(source) {
+function parseJsonParam(source) {
   if (!source) return undefined;
   if (typeof source === 'object' && !Array.isArray(source)) return source;
   try {
@@ -31,7 +31,7 @@ router.get('/climate', async (req, res) => {
 });
 
 router.get('/simulation-result', async (req, res) => {
-  const { materialCombo, orientation, size, shape, region, season, openings } = req.query;
+  const { materialCombo, orientation, size, shape, region, season, openings, climateOverride } = req.query;
   const result = await getResult({
     materialCombo,
     orientation,
@@ -39,19 +39,20 @@ router.get('/simulation-result', async (req, res) => {
     shape,
     region,
     season,
-    openings: parseOpenings(openings),
+    openings: parseJsonParam(openings),
+    climateOverride: parseJsonParam(climateOverride),
   });
   res.json(result);
 });
 
 // Runs full simulation via ANSYS MAPDL (or mock fallback)
 router.post('/run-simulation', async (req, res) => {
-  const { materialCombo, orientation, size, shape, region, season, openings } = req.body || {};
+  const { materialCombo, orientation, size, shape, region, season, openings, climateOverride } = req.body || {};
   if (config.simulationMode === 'mock') {
     const delayMs = 1000 + Math.round(Math.random() * 1000);
     await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
-  const params = { materialCombo, orientation, size, shape, region, season, openings };
+  const params = { materialCombo, orientation, size, shape, region, season, openings, climateOverride };
   const result = await getResult(params);
   recordRun(params, result);
   res.json(result);
@@ -61,7 +62,7 @@ router.post('/run-simulation', async (req, res) => {
 // and returns a ranked list plus the genuinely computed best configuration.
 router.get('/compare', async (req, res) => {
   const { region, season, size, openings } = req.query;
-  const comparison = compareConfigurations({ region, season, size, openings: parseOpenings(openings) });
+  const comparison = compareConfigurations({ region, season, size, openings: parseJsonParam(openings) });
   res.json(comparison);
 });
 
