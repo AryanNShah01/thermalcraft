@@ -3,67 +3,64 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Html, ContactShadows } from '@react-three/drei';
 import * as THREE from 'three';
 import { heatmapVertexShader, heatmapFragmentShader, HEATMAP_MAX_PROFILE } from './heatmapShader';
+import { buildShelterGeometry, SIZE_SCALE } from './shelterGeometry';
 import { useSimulation } from '../../context/SimulationContext';
 
-const SIZE_SCALE = { small: 0.78, medium: 1, large: 1.32 };
+function Decoration({ decoration }) {
+  const { type, position, size, rotationY = 0 } = decoration;
+  const [w, h] = size;
 
-function useShelterGeometry(shape, size) {
-  return useMemo(() => {
-    const scale = SIZE_SCALE[size] || 1;
-    let geometry;
+  if (type === 'glazing') {
+    return (
+      <mesh position={position} rotation={[0, rotationY, 0]}>
+        <planeGeometry args={[w, h]} />
+        <meshPhysicalMaterial
+          color="#7fd8ec"
+          emissive="#2fb6d9"
+          emissiveIntensity={0.18}
+          transparent
+          opacity={0.55}
+          roughness={0.12}
+          metalness={0.15}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+    );
+  }
 
-    if (shape === 'dome') {
-      geometry = new THREE.SphereGeometry(1.15 * scale, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.52);
-      geometry.translate(0, 0, 0);
-    } else if (shape === 'custom') {
-      geometry = new THREE.IcosahedronGeometry(1.15 * scale, 2);
-      // flatten the base so it sits on the ground plausibly
-      const pos = geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        if (pos.getY(i) < -0.15 * scale) pos.setY(i, -0.15 * scale);
-      }
-      geometry.computeVertexNormals();
-    } else {
-      const w = 1.9 * scale;
-      const h = 1.3 * scale;
-      const d = 1.5 * scale;
-      const box = new THREE.BoxGeometry(w, h, d);
-      box.translate(0, h / 2, 0);
-      const roof = new THREE.ConeGeometry(Math.max(w, d) * 0.78, 0.7 * scale, 4);
-      roof.rotateY(Math.PI / 4);
-      roof.translate(0, h + 0.35 * scale, 0);
-      geometry = mergeGeometries([box, roof]);
-    }
+  if (type === 'window') {
+    return (
+      <mesh position={position} rotation={[0, rotationY, 0]}>
+        <planeGeometry args={[w, h]} />
+        <meshStandardMaterial
+          color="#bfe9f5"
+          emissive="#3fb6c4"
+          emissiveIntensity={0.35}
+          roughness={0.2}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+    );
+  }
 
-    geometry.computeBoundingBox();
-    return geometry;
-  }, [shape, size]);
-}
-
-// Minimal manual merge (avoids pulling in BufferGeometryUtils for two shapes).
-function mergeGeometries(geoms) {
-  const merged = new THREE.BufferGeometry();
-  const positions = [];
-  const normals = [];
-  geoms.forEach((g) => {
-    // BoxGeometry/ConeGeometry are indexed — flatten to non-indexed first,
-    // otherwise reading .position.array sequentially produces garbage triangles.
-    const flat = g.index ? g.toNonIndexed() : g;
-    flat.computeVertexNormals();
-    const pos = flat.attributes.position.array;
-    const norm = flat.attributes.normal.array;
-    for (let i = 0; i < pos.length; i++) positions.push(pos[i]);
-    for (let i = 0; i < norm.length; i++) normals.push(norm[i]);
-  });
-  merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  return merged;
+  // door — free orbit means either face can end up toward the camera, so
+  // render both sides rather than relying on winding/normal direction.
+  return (
+    <mesh position={position} rotation={[0, rotationY, 0]}>
+      <planeGeometry args={[w, h]} />
+      <meshStandardMaterial color="#2a1c10" roughness={0.85} side={THREE.DoubleSide} />
+    </mesh>
+  );
 }
 
 function ShelterMesh() {
-  const { shape, size, result, wallLayers, materials } = useSimulation();
-  const geometry = useShelterGeometry(shape, size);
+  const { shape, size, result, wallLayers, materials, openings } = useSimulation();
   const materialRef = useRef();
+
+  const { geometry, decorations } = useMemo(
+    () => buildShelterGeometry(shape, size, openings),
+    [shape, size, openings]
+  );
 
   const avgTemp = useMemo(() => {
     if (!result?.insideTemp?.values?.length) return 0;
@@ -132,6 +129,10 @@ function ShelterMesh() {
           fragmentShader={heatmapFragmentShader}
         />
       </mesh>
+
+      {decorations.map((d, i) => (
+        <Decoration key={i} decoration={d} />
+      ))}
 
       {/* base accent ring — reflects the primary selected wall material */}
       <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>

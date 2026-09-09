@@ -5,7 +5,7 @@ import { useSimulation } from '../../context/SimulationContext';
 const SHAPES = [
   { value: 'rectangular', label: 'Rectangular', icon: '▭' },
   { value: 'dome', label: 'Dome', icon: '◗' },
-  { value: 'custom', label: 'Custom', icon: '◈' },
+  { value: 'vault', label: 'Vault', icon: '⏢' },
 ];
 
 const SIZES = [

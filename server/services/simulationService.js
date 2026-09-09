@@ -63,7 +63,7 @@ export function computeCombinedFactor({ materialCombo, orientation, size, shape 
     (orientation || 'south').toLowerCase()
   ] ?? 1.0;
   const sizeFactor = { small: 1.08, medium: 1.0, large: 0.9 }[(size || 'medium').toLowerCase()] ?? 1.0;
-  const shapeFactor = { dome: 1.1, rectangular: 0.95, custom: 1.0 }[(shape || 'dome').toLowerCase()] ?? 1.0;
+  const shapeFactor = { dome: 1.1, rectangular: 0.95, vault: 1.05 }[(shape || 'dome').toLowerCase()] ?? 1.0;
 
   const insulationScore = Math.min(1, resistanceSum / 4) * 0.6 + Math.min(1, massSum / 500000) * 0.4;
   return { combinedFactor: insulationScore * orientationBoost * shapeFactor * sizeFactor, insulationScore };

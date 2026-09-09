@@ -13,7 +13,7 @@ import { computeCombinedFactor, computeOpeningsLossFactor, normalizeOpenings } f
 
 const materialsById = Object.fromEntries(materials.map((m) => [m.id, m]));
 
-const SHAPES = ['dome', 'rectangular', 'custom'];
+const SHAPES = ['dome', 'rectangular', 'vault'];
 const ORIENTATIONS = ['south', 'east', 'west', 'north'];
 
 // Candidate material combos swept during optimization: every single material

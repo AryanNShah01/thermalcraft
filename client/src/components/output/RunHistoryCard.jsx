@@ -1,13 +1,13 @@
 import Panel from '../common/Panel';
 import { useSimulation } from '../../context/SimulationContext';
 
-export default function RunHistoryCard() {
+export default function RunHistoryCard({ maxHeightClass = 'max-h-40' }) {
   const { history } = useSimulation();
   if (!history?.length) return null;
 
   return (
     <Panel title="Run History" action={<span className="text-[10px] text-slate-400">Persisted (SQLite)</span>}>
-      <div className="space-y-1.5 max-h-40 overflow-y-auto">
+      <div className={`space-y-1.5 overflow-y-auto ${maxHeightClass}`}>
         {history.map((run) => (
           <div
             key={run.id}

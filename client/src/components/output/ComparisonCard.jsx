@@ -2,16 +2,16 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContaine
 import Panel from '../common/Panel';
 import { useSimulation } from '../../context/SimulationContext';
 
-export default function ComparisonCard() {
+export default function ComparisonCard({ limit = 6, chartHeightClass = 'h-40', title = '5. Optimization & Comparison' }) {
   const { comparison, isComparing, comboKey, shape, orientation, size } = useSimulation();
   if (!comparison && !isComparing) return null;
 
-  const top = (comparison?.top || []).slice(0, 6);
+  const top = (comparison?.top || []).slice(0, limit);
   const currentComboLabel = `${comboKey}_${orientation}_${size}_${shape}`;
 
   return (
     <Panel
-      title="5. Optimization & Comparison"
+      title={title}
       action={
         <span className="text-[10px] text-slate-400">
           {comparison ? `${comparison.configurationsEvaluated} configs scored` : 'Scoring…'}
@@ -31,7 +31,7 @@ export default function ComparisonCard() {
       <div className="text-[10px] text-slate-500 mb-1.5">
         Vary geometry · orientation · material layers — top scoring combinations
       </div>
-      <div className="h-40">
+      <div className={chartHeightClass}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={top} layout="vertical" margin={{ top: 0, right: 24, bottom: 0, left: 8 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#1a2138" horizontal={false} />
