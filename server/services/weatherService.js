@@ -23,8 +23,22 @@ const SEASON_WINDOWS = {
   summer: { start: '07-08', end: '07-14', dateRangeDefault: 'jul1-7' },
 };
 
-// Most recent full calendar year, so the archive API always has data.
-const REFERENCE_YEAR = new Date().getFullYear() - 1;
+// Picks the most recent year in which this season's window has actually
+// already finished — the archive API only lags real-time by ~5 days, so if
+// e.g. it's September 2026, both this year's Jan and Jul windows are long
+// since over and already in the archive; only reach back to last year for
+// a window that genuinely hasn't happened yet (e.g. asking for "summer"
+// data in March, before July has occurred).
+const ARCHIVE_LAG_BUFFER_DAYS = 6;
+function referenceYearFor(season) {
+  const window = SEASON_WINDOWS[season] || SEASON_WINDOWS.winter;
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const [endMonth, endDay] = window.end.split('-').map(Number);
+  const windowEndThisYear = new Date(currentYear, endMonth - 1, endDay);
+  const availableFrom = new Date(windowEndThisYear.getTime() + ARCHIVE_LAG_BUFFER_DAYS * 86400000);
+  return now >= availableFrom ? currentYear : currentYear - 1;
+}
 
 const cache = new Map();
 
@@ -74,8 +88,9 @@ async function fetchOpenMeteoArchive(regionKey, season) {
   const window = SEASON_WINDOWS[season] || SEASON_WINDOWS.winter;
   if (!region) throw new Error(`Unknown region: ${regionKey}`);
 
-  const startDate = `${REFERENCE_YEAR}-${window.start}`;
-  const endDate = `${REFERENCE_YEAR}-${window.end}`;
+  const referenceYear = referenceYearFor(season);
+  const startDate = `${referenceYear}-${window.start}`;
+  const endDate = `${referenceYear}-${window.end}`;
 
   const url = new URL(ARCHIVE_URL);
   url.searchParams.set('latitude', region.latitude);
@@ -105,7 +120,7 @@ async function fetchOpenMeteoArchive(regionKey, season) {
     const solarIrradiance = Math.round(weeklyKwhPerM2 * 365);
 
     return {
-      label: `${region.label} — ${season[0].toUpperCase()}${season.slice(1)} (Open-Meteo, ${REFERENCE_YEAR})`,
+      label: `${region.label} — ${season[0].toUpperCase()}${season.slice(1)} (Open-Meteo, ${referenceYear})`,
       avgTemp,
       solarIrradiance,
       windSpeed,
