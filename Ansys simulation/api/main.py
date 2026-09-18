@@ -48,11 +48,11 @@ def health_check():
     ansys_version = "None"
 
     try:
-        from engine.ansys_session import find_ansys_executable
-        ansys_exe, ver = find_ansys_executable()
+        from ansys.mapdl.core.launcher import get_default_ansys_path
+        ansys_exe = get_default_ansys_path()
         if ansys_exe:
             ansys_available = True
-            ansys_version = str(ver)
+            ansys_version = str(ansys_exe)
     except Exception as e:
         ansys_version = f"Error: {e}"
 

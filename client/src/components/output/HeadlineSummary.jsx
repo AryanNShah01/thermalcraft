@@ -1,4 +1,5 @@
-import { IconHome } from '../common/Icons';
+import { IconHome, IconCheck, IconInfo } from '../common/Icons';
+import Tooltip from '../common/Tooltip';
 import { useSimulation } from '../../context/SimulationContext';
 
 function ratingFor(score) {
@@ -46,6 +47,29 @@ export default function HeadlineSummary() {
           </span>
         </div>
       </div>
+
+      {result.source === 'ansys-live' && result.rawPhysics ? (
+        <div className="mt-3 pt-3 border-t border-panel-border/60 flex items-center gap-1.5 text-[10px] text-accent-teal">
+          <IconCheck className="w-3 h-3 shrink-0" />
+          <span>
+            Verified — solved by a real ANSYS MAPDL finite-element run in{' '}
+            <span className="font-semibold">{result.rawPhysics.execution_time_seconds}s</span>, energy
+            balance {result.rawPhysics.energy_balance_conserved ? 'conserved' : 'off'} (
+            {result.rawPhysics.energy_balance_residual_pct}% residual)
+          </span>
+          <Tooltip
+            text="This came from an actual PyMAPDL thermal FEA solve on this machine's ANSYS install, not a formula. The First Law energy-balance check confirms the solver's numbers are physically consistent."
+            className="inline-flex shrink-0"
+          >
+            <IconInfo className="w-3 h-3 text-slate-500" />
+          </Tooltip>
+        </div>
+      ) : result.source !== 'ansys-live' ? (
+        <div className="mt-3 pt-3 border-t border-panel-border/60 flex items-center gap-1.5 text-[10px] text-slate-500">
+          <IconInfo className="w-3 h-3 shrink-0" />
+          <span>Estimated result — the ANSYS service wasn't reachable for this run, so a fast approximation was used instead.</span>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchClimate,
   fetchComparison,
@@ -160,9 +160,32 @@ export function SimulationProvider({ children }) {
   // every later input change — only the explicit "Run Simulation" button
   // does that (see runFullSimulation below). Firing once off [materials.length]
   // works because that value only ever goes 0 -> N, exactly once.
+  //
+  // Guarded with a ref (not just the lastRunSnapshot state check) because
+  // React StrictMode double-invokes effects in dev — both invocations run
+  // before the first fetch's state update commits, so a state-only guard
+  // lets a real ANSYS solve (~15s, a real license slot) fire twice on every
+  // page load. The ref is set synchronously, so the second invocation sees
+  // it immediately and bails out.
+  const initialFetchStartedRef = useRef(false);
   useEffect(() => {
-    if (materials.length && wallLayers.length && lastRunSnapshot === null) {
-      fetchResultFor(comboKey).then(() => setLastRunSnapshot(buildSnapshot(comboKey)));
+    if (materials.length && wallLayers.length && lastRunSnapshot === null && !initialFetchStartedRef.current) {
+      initialFetchStartedRef.current = true;
+      setIsRunning(true);
+      setProgress(0);
+      const tick = setInterval(() => {
+        setProgress((p) => Math.min(92, p + Math.random() * 12 + 4));
+      }, 220);
+      fetchResultFor(comboKey)
+        .then(() => setLastRunSnapshot(buildSnapshot(comboKey)))
+        .finally(() => {
+          clearInterval(tick);
+          setProgress(100);
+          setTimeout(() => {
+            setIsRunning(false);
+            setProgress(0);
+          }, 350);
+        });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [materials.length]);

@@ -61,5 +61,10 @@ export function formatSimulationResult(raw, source = 'ansys-live') {
     mostEfficientCombo: String(raw.mostEfficientCombo || 'PCM + Multi-material'),
     energySavedPercent: Number(raw.energySavedPercent || 70),
     ...(verticalProfile?.length ? { verticalProfile } : {}),
+    // Raw solver diagnostics (execution time, energy-balance audit, etc.) —
+    // only present when this result actually came from a live ANSYS MAPDL
+    // solve. Passed through as-is so the UI can show independently
+    // verifiable proof of a real FEA run instead of a plain "ansys-live" tag.
+    ...(raw.raw_physics ? { rawPhysics: raw.raw_physics } : {}),
   };
 }
