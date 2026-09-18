@@ -28,6 +28,7 @@ export default function InsideTempCard() {
             <YAxis tick={{ fontSize: 9, fill: '#64748b' }} tickLine={false} axisLine={{ stroke: '#26304f' }} />
             <Tooltip
               contentStyle={{ background: '#12182b', border: '1px solid #26304f', fontSize: 11 }}
+              labelStyle={{ color: '#cbd5e1' }}
               labelFormatter={(h) => `Hour ${h}:00`}
             />
             <Legend wrapperStyle={{ fontSize: 10 }} />

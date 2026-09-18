@@ -50,6 +50,8 @@ export default function ComparisonCard({ limit = 6, chartHeightClass = 'h-40', t
             />
             <Tooltip
               contentStyle={{ background: '#12182b', border: '1px solid #26304f', fontSize: 11 }}
+              labelStyle={{ color: '#cbd5e1' }}
+              itemStyle={{ color: '#e2e8f0' }}
               formatter={(v) => [`${v}%`, 'Efficiency']}
             />
             <Bar dataKey="efficiencyScore" radius={[0, 3, 3, 0]}>

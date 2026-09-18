@@ -50,6 +50,8 @@ export default function HeatFlowCard() {
             <YAxis type="category" dataKey="part" tick={{ fontSize: 9, fill: '#94a3b8' }} tickLine={false} axisLine={false} width={54} />
             <Tooltip
               contentStyle={{ background: '#12182b', border: '1px solid #26304f', fontSize: 11 }}
+              labelStyle={{ color: '#cbd5e1' }}
+              itemStyle={{ color: '#e2e8f0' }}
               formatter={(v, _name, item) => [`${v} W (${item.payload.percent}%)`, 'Heat loss']}
             />
             <Bar dataKey="watts" radius={[0, 3, 3, 0]}>

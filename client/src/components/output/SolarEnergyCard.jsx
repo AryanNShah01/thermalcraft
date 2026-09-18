@@ -31,6 +31,8 @@ export default function SolarEnergyCard() {
             <YAxis tick={{ fontSize: 9, fill: '#64748b' }} tickLine={false} axisLine={{ stroke: '#26304f' }} />
             <Tooltip
               contentStyle={{ background: '#12182b', border: '1px solid #26304f', fontSize: 11 }}
+              labelStyle={{ color: '#cbd5e1' }}
+              itemStyle={{ color: '#e2e8f0' }}
               formatter={(v) => [`${v} kWh`, 'Energy']}
               labelFormatter={(h) => `Hour ${h}:00`}
             />
