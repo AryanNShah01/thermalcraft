@@ -1,4 +1,5 @@
 import { Select } from '../common/Field';
+import { IconCheck } from '../common/Icons';
 import { useSimulation } from '../../context/SimulationContext';
 
 const SEASONS = [
@@ -55,7 +56,12 @@ export default function LocationSection() {
           </>
         )}
       </div>
-      {climate && <p className="text-[10px] text-accent-blue mt-2">✓ {climate.label}</p>}
+      {climate && (
+        <p className="text-[10px] text-accent-blue mt-2 flex items-center gap-1">
+          <IconCheck className="w-3 h-3 shrink-0" />
+          {climate.label}
+        </p>
+      )}
     </div>
   );
 }

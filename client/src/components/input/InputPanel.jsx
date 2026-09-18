@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import StepAccordion from '../common/StepAccordion';
+import { IconCalendar, IconCloudSun, IconRuler, IconDoor, IconLayers, IconPlay, IconAlert } from '../common/Icons';
 import LocationSection from './LocationSection';
 import AmbientConditions from './AmbientConditions';
 import ShelterDesignSection from './ShelterDesignSection';
@@ -27,6 +28,7 @@ export default function InputPanel() {
     materials,
     wallLayers,
     hasClimateOverride,
+    hasPendingChanges,
   } = useSimulation();
 
   const [openStep, setOpenStep] = useState('location');
@@ -45,6 +47,7 @@ export default function InputPanel() {
 
       <StepAccordion
         step={1}
+        Icon={IconCalendar}
         title="Where & When"
         summary={`${REGION_LABELS[region] || region} · ${season === 'winter' ? 'Winter' : 'Summer'}`}
         isOpen={openStep === 'location'}
@@ -55,6 +58,7 @@ export default function InputPanel() {
 
       <StepAccordion
         step={2}
+        Icon={IconCloudSun}
         title="Today's Weather"
         summary={hasClimateOverride ? 'Custom reading in use' : 'Live data loaded'}
         badge={hasClimateOverride && (
@@ -68,6 +72,7 @@ export default function InputPanel() {
 
       <StepAccordion
         step={3}
+        Icon={IconRuler}
         title="Shape & Size"
         summary={`${SHAPE_LABELS[shape] || shape} · ${SIZE_LABELS[size] || size} · ${ORIENTATION_LABELS[orientation] || orientation}`}
         isOpen={openStep === 'design'}
@@ -78,6 +83,7 @@ export default function InputPanel() {
 
       <StepAccordion
         step={4}
+        Icon={IconDoor}
         title="Doors & Windows"
         summary={`${doors} door${doors === 1 ? '' : 's'} · ${windows} window${windows === 1 ? '' : 's'} · ${ventilation} airflow`}
         isOpen={openStep === 'openings'}
@@ -88,6 +94,7 @@ export default function InputPanel() {
 
       <StepAccordion
         step={5}
+        Icon={IconLayers}
         title="Wall Materials"
         summary={materialNames.length ? materialNames.join(' + ') : 'Not chosen yet'}
         isOpen={openStep === 'materials'}
@@ -96,13 +103,32 @@ export default function InputPanel() {
         <MaterialSystem />
       </StepAccordion>
 
-      <button
-        onClick={runFullSimulation}
-        disabled={isRunning}
-        className="w-full py-3 rounded-lg font-semibold text-sm bg-accent-blue text-white hover:bg-blue-500 transition-colors disabled:opacity-60 disabled:cursor-not-allowed shadow-lg shadow-accent-blue/20 sticky bottom-0"
-      >
-        {isRunning ? 'Running Simulation…' : '▶ Run Simulation'}
-      </button>
+      <div className="sticky bottom-0 pt-1 bg-base/95 backdrop-blur-sm">
+        {hasPendingChanges && !isRunning && (
+          <div className="flex items-center gap-1.5 text-[10px] text-accent-orange mb-1.5 px-0.5">
+            <IconAlert className="w-3 h-3 shrink-0" />
+            You've changed something — run the simulation to see updated results.
+          </div>
+        )}
+        <button
+          onClick={runFullSimulation}
+          disabled={isRunning}
+          className={`w-full py-3 rounded-lg font-semibold text-sm text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed shadow-lg flex items-center justify-center gap-2 ${
+            hasPendingChanges
+              ? 'bg-accent-orange hover:bg-orange-500 shadow-accent-orange/25'
+              : 'bg-accent-blue hover:bg-blue-500 shadow-accent-blue/20'
+          }`}
+        >
+          {isRunning ? (
+            'Running Simulation…'
+          ) : (
+            <>
+              <IconPlay className="w-3.5 h-3.5" />
+              Run Simulation
+            </>
+          )}
+        </button>
+      </div>
     </div>
   );
 }

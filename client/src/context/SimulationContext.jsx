@@ -65,12 +65,16 @@ export function SimulationProvider({ children }) {
 
   // Wall layers: ordered list of { uid, materialId }, supports composite walls.
   const [wallLayers, setWallLayers] = useState([]);
-  const [appliedMaterialCombo, setAppliedMaterialCombo] = useState('rammed-earth');
 
   const [result, setResult] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
-  const [isApplyingMaterial, setIsApplyingMaterial] = useState(false);
   const [progress, setProgress] = useState(0);
+
+  // Snapshot of the params behind the currently-shown result — compared
+  // against the live inputs so the UI can tell the user "you've changed
+  // something, click Run Simulation to see it reflected" instead of
+  // silently re-simulating on every keystroke/click.
+  const [lastRunSnapshot, setLastRunSnapshot] = useState(null);
 
   const [comparison, setComparison] = useState(null);
   const [isComparing, setIsComparing] = useState(false);
@@ -105,6 +109,25 @@ export function SimulationProvider({ children }) {
     [wallLayers]
   );
 
+  // Identifies "the inputs behind the result currently on screen" so we can
+  // tell whether the user has changed anything since the last run.
+  const buildSnapshot = useCallback(
+    (materialCombo) =>
+      JSON.stringify({
+        materialCombo,
+        orientation,
+        size,
+        shape,
+        region,
+        season,
+        openings,
+        climateOverride: hasClimateOverride ? climateOverride : null,
+      }),
+    [orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride]
+  );
+  const currentSnapshot = buildSnapshot(comboKey);
+  const hasPendingChanges = lastRunSnapshot !== null && lastRunSnapshot !== currentSnapshot;
+
   const fetchResultFor = useCallback(
     async (materialCombo) => {
       const data = await fetchSimulationResult({
@@ -132,12 +155,17 @@ export function SimulationProvider({ children }) {
     }
   }, [region, season, size, openings]);
 
-  // Load an initial result as soon as materials are ready, and whenever
-  // region/season/size/shape/orientation/openings/climate override change.
+  // Load ONE initial result as soon as materials/wall layers are ready, so
+  // the page isn't blank on first paint. Deliberately does NOT re-run on
+  // every later input change — only the explicit "Run Simulation" button
+  // does that (see runFullSimulation below). Firing once off [materials.length]
+  // works because that value only ever goes 0 -> N, exactly once.
   useEffect(() => {
-    if (wallLayers.length) fetchResultFor(comboKey);
+    if (materials.length && wallLayers.length && lastRunSnapshot === null) {
+      fetchResultFor(comboKey).then(() => setLastRunSnapshot(buildSnapshot(comboKey)));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [materials.length, region, season, size, shape, orientation, openings, climateOverride]);
+  }, [materials.length]);
 
   // Re-run the optimization/comparison sweep whenever the site/geometry context changes.
   useEffect(() => {
@@ -151,16 +179,6 @@ export function SimulationProvider({ children }) {
   const removeLayer = useCallback((uid) => {
     setWallLayers((layers) => (layers.length > 1 ? layers.filter((l) => l.uid !== uid) : layers));
   }, []);
-
-  const applyMaterial = useCallback(async () => {
-    setIsApplyingMaterial(true);
-    try {
-      setAppliedMaterialCombo(comboKey);
-      await fetchResultFor(comboKey);
-    } finally {
-      setIsApplyingMaterial(false);
-    }
-  }, [comboKey, fetchResultFor]);
 
   const runFullSimulation = useCallback(async () => {
     setIsRunning(true);
@@ -179,9 +197,9 @@ export function SimulationProvider({ children }) {
         openings,
         climateOverride: hasClimateOverride ? climateOverride : undefined,
       });
-      setAppliedMaterialCombo(comboKey);
       setProgress(100);
       setResult(data);
+      setLastRunSnapshot(buildSnapshot(comboKey));
       fetchHistory(10).then(setHistory);
     } finally {
       clearInterval(tick);
@@ -190,7 +208,7 @@ export function SimulationProvider({ children }) {
         setProgress(0);
       }, 350);
     }
-  }, [comboKey, orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride]);
+  }, [comboKey, orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride, buildSnapshot]);
 
   const value = {
     regions,
@@ -227,14 +245,12 @@ export function SimulationProvider({ children }) {
     addLayer,
     removeLayer,
     comboKey,
-    appliedMaterialCombo,
-    applyMaterial,
-    isApplyingMaterial,
 
     result,
     isRunning,
     progress,
     runFullSimulation,
+    hasPendingChanges,
 
     comparison,
     isComparing,

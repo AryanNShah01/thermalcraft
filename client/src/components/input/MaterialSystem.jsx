@@ -1,15 +1,21 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import Tooltip from '../common/Tooltip';
+import { IconInfo } from '../common/Icons';
 import { useSimulation } from '../../context/SimulationContext';
 
 function MaterialCard({ material, onAdd }) {
   return (
-    <div
-      className="flex items-center gap-2.5 bg-[#0d1224] border border-panel-border rounded px-2.5 py-2 hover:border-slate-600 transition-colors"
-      title={`Thickness ${material.thicknessCm}cm · density ${material.density}kg/m³ · conductivity ${material.thermalConductivity}W/mK · heat capacity ${material.heatCapacity}kJ/kgK`}
-    >
+    <div className="flex items-center gap-2.5 bg-[#0d1224] border border-panel-border rounded px-2.5 py-2 hover:border-slate-600 transition-colors">
       <span className="w-3 h-3 rounded-sm shrink-0 mt-0.5 self-start" style={{ backgroundColor: material.color }} />
       <div className="flex-1 min-w-0">
-        <div className="text-xs text-slate-200 font-medium">{material.name}</div>
+        <div className="flex items-center gap-1">
+          <span className="text-xs text-slate-200 font-medium">{material.name}</span>
+          <Tooltip
+            text={`Thickness ${material.thicknessCm}cm · density ${material.density}kg/m³ · conductivity ${material.thermalConductivity}W/mK · heat capacity ${material.heatCapacity}kJ/kgK`}
+          >
+            <IconInfo className="w-3 h-3 text-slate-600 hover:text-slate-400" />
+          </Tooltip>
+        </div>
         <div className="text-[10px] text-slate-500 leading-snug">{material.description}</div>
       </div>
       <button
@@ -33,11 +39,9 @@ function WallLayerRow({ layer, material, onRemove, disabled }) {
       transition={{ duration: 0.28, ease: 'easeOut' }}
       className="flex items-center gap-2 overflow-hidden"
     >
-      <div
-        className="h-6 rounded-sm flex-1"
-        style={{ backgroundColor: material.color, opacity: 0.85 }}
-        title={`${material.name} — ${material.thicknessCm}cm`}
-      />
+      <Tooltip text={`${material.name} — ${material.thicknessCm}cm thick`} className="flex-1">
+        <div className="h-6 rounded-sm w-full" style={{ backgroundColor: material.color, opacity: 0.85 }} />
+      </Tooltip>
       <span className="text-[10px] text-slate-400 w-24 truncate">{material.name}</span>
       <button
         onClick={() => onRemove(layer.uid)}
@@ -51,19 +55,8 @@ function WallLayerRow({ layer, material, onRemove, disabled }) {
 }
 
 export default function MaterialSystem() {
-  const {
-    materials,
-    wallLayers,
-    addLayer,
-    removeLayer,
-    applyMaterial,
-    isApplyingMaterial,
-    comboKey,
-    appliedMaterialCombo,
-  } = useSimulation();
-
+  const { materials, wallLayers, addLayer, removeLayer } = useSimulation();
   const materialsById = Object.fromEntries(materials.map((m) => [m.id, m]));
-  const isDirty = comboKey !== appliedMaterialCombo;
 
   return (
     <div>
@@ -90,18 +83,6 @@ export default function MaterialSystem() {
           ))}
         </AnimatePresence>
       </div>
-
-      <button
-        onClick={applyMaterial}
-        disabled={isApplyingMaterial}
-        className={`w-full mt-3 py-2 rounded text-sm font-medium transition-colors ${
-          isDirty
-            ? 'bg-accent-teal/20 border border-accent-teal text-accent-teal hover:bg-accent-teal/30'
-            : 'bg-[#0d1224] border border-panel-border text-slate-500'
-        } disabled:opacity-60`}
-      >
-        {isApplyingMaterial ? 'Applying…' : 'Apply This Wall'}
-      </button>
     </div>
   );
 }

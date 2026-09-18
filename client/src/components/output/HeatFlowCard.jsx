@@ -1,5 +1,7 @@
 import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, Cell } from 'recharts';
 import Panel from '../common/Panel';
+import PanelTitle from '../common/PanelTitle';
+import { IconFlame } from '../common/Icons';
 import { useSimulation } from '../../context/SimulationContext';
 
 const COLORS = { Roof: '#e8664b', Wall: '#e8a03f', Openings: '#4f8bf2' };
@@ -19,10 +21,13 @@ export default function HeatFlowCard() {
 
   return (
     <Panel
-      title="🔥 Where Heat Escapes at Night"
+      title={<PanelTitle icon={IconFlame} text="Where Heat Escapes at Night" />}
       action={<span className="text-xs text-slate-300 font-semibold">{totalW} W total loss</span>}
     >
-      <p className="text-[10px] text-slate-500 mb-2">The bigger the bar, the more that part of your shelter leaks heat overnight.</p>
+      <p className="text-[10px] text-slate-500 mb-2">
+        Once the sun goes down, this is where the warmth leaks back out — roof, walls, or doors and
+        windows. The longest bar is your biggest opportunity to improve the design.
+      </p>
       <div className="grid grid-cols-3 gap-2 mb-2">
         {data.map((d) => (
           <div

@@ -1,6 +1,9 @@
 import Panel from '../common/Panel';
+import PanelTitle from '../common/PanelTitle';
+import { IconCube } from '../common/Icons';
 import ShelterViewport from './ShelterViewport';
 import HeadlineSummary from './HeadlineSummary';
+import SimulationProgressBar from './SimulationProgressBar';
 import InsideTempCard from './InsideTempCard';
 import SolarEnergyCard from './SolarEnergyCard';
 import HeatFlowCard from './HeatFlowCard';
@@ -16,8 +19,8 @@ export default function OutputDashboard() {
 
       <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-3">
         <div className="space-y-3 min-w-0">
-          <Panel title="3D Shelter Model" className="relative">
-            <div className="h-[520px] -m-4 relative">
+          <Panel title={<PanelTitle icon={IconCube} text="3D Shelter Model" />} className="relative">
+            <div className="h-[520px] -m-4 -mb-2 relative">
               <ShelterViewport />
               {isRunning && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/50 backdrop-blur-[1px]">
@@ -26,6 +29,9 @@ export default function OutputDashboard() {
                   </div>
                 </div>
               )}
+            </div>
+            <div className="pt-3">
+              <SimulationProgressBar />
             </div>
           </Panel>
           {result ? <EfficiencyCard /> : null}

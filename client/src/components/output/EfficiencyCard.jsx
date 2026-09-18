@@ -1,4 +1,6 @@
 import Panel from '../common/Panel';
+import PanelTitle from '../common/PanelTitle';
+import { IconTrophy } from '../common/Icons';
 import { useSimulation } from '../../context/SimulationContext';
 
 export default function EfficiencyCard() {
@@ -6,7 +8,7 @@ export default function EfficiencyCard() {
   if (!result) return null;
 
   return (
-    <Panel title="🏆 Best Design Found So Far">
+    <Panel title={<PanelTitle icon={IconTrophy} text="Best Design Found So Far" />}>
       <p className="text-xs text-slate-500 mb-1">
         Out of everything tried in the comparison sweep, this combination performed best:
       </p>

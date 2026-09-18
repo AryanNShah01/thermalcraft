@@ -1,4 +1,4 @@
-export default function StepAccordion({ step, icon, title, summary, isOpen, onToggle, children, badge }) {
+export default function StepAccordion({ step, Icon, title, summary, isOpen, onToggle, children, badge }) {
   return (
     <section className="bg-panel border border-panel-border rounded-lg shadow-panel overflow-hidden">
       <button
@@ -7,13 +7,13 @@ export default function StepAccordion({ step, icon, title, summary, isOpen, onTo
         className="w-full flex items-center gap-3 px-3.5 py-3 text-left hover:bg-white/[0.02] transition-colors"
       >
         <span
-          className={`shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border ${
+          className={`shrink-0 w-7 h-7 rounded-full flex items-center justify-center border ${
             isOpen
               ? 'bg-accent-blue/20 border-accent-blue text-accent-blue'
               : 'bg-[#0d1224] border-panel-border text-slate-500'
           }`}
         >
-          {icon || step}
+          {Icon ? <Icon className="w-3.5 h-3.5" /> : <span className="text-xs font-bold">{step}</span>}
         </span>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">

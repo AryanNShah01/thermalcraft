@@ -1,5 +1,7 @@
 import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, Cell } from 'recharts';
 import Panel from '../common/Panel';
+import PanelTitle from '../common/PanelTitle';
+import { IconSun } from '../common/Icons';
 import { useSimulation } from '../../context/SimulationContext';
 
 export default function SolarEnergyCard() {
@@ -14,10 +16,13 @@ export default function SolarEnergyCard() {
 
   return (
     <Panel
-      title="☀️ Sunlight Captured Today"
+      title={<PanelTitle icon={IconSun} text="Sunlight Captured Today" />}
       action={<span className="text-xs text-accent-orange font-semibold">{result.totalSolarKwh} kWh total</span>}
     >
-      <p className="text-[10px] text-slate-500 mb-2">Free heat energy the walls and roof soak up from the sun each hour.</p>
+      <p className="text-[10px] text-slate-500 mb-2">
+        Free heat your walls and roof soak up from the sun — the tallest bars around midday are doing
+        most of the work.
+      </p>
       <div className="h-28">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -20 }}>

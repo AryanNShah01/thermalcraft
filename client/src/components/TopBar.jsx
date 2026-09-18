@@ -1,8 +1,4 @@
-import { useSimulation } from '../context/SimulationContext';
-
 export default function TopBar() {
-  const { isRunning, progress, result } = useSimulation();
-
   return (
     <header className="h-14 shrink-0 border-b border-panel-border bg-panel flex items-center justify-between px-5">
       <div className="flex items-center gap-2.5">
@@ -19,22 +15,7 @@ export default function TopBar() {
         </div>
       </div>
 
-      <div className="flex-1 max-w-md mx-8">
-        <div className="flex items-center justify-between text-[10px] text-slate-500 mb-1">
-          <span>Simulation Progress</span>
-          <span>{isRunning ? `${Math.round(progress)}%` : result ? '100%' : '—'}</span>
-        </div>
-        <div className="h-1.5 rounded-full bg-[#0d1224] overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-accent-blue to-accent-teal transition-all duration-200"
-            style={{ width: `${isRunning ? progress : result ? 100 : 0}%` }}
-          />
-        </div>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <span className="text-xs text-slate-500 font-semibold tracking-widest">SIH 2026</span>
-      </div>
+      <span className="text-xs text-slate-500 font-semibold tracking-widest">SIH 2026</span>
     </header>
   );
 }

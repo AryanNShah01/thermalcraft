@@ -1,3 +1,4 @@
+import { IconHome } from '../common/Icons';
 import { useSimulation } from '../../context/SimulationContext';
 
 function ratingFor(score) {
@@ -22,13 +23,16 @@ export default function HeadlineSummary() {
   return (
     <div className="rounded-lg border border-panel-border bg-gradient-to-r from-panel to-[#111a30] px-5 py-4 mb-3">
       <div className="flex items-start justify-between gap-4 flex-wrap">
-        <p className="text-[15px] leading-relaxed text-slate-100 max-w-2xl">
-          🏠 Inside stays <span className="font-bold text-accent-teal">{fmt(avgInside)}</span> while
-          it's <span className="font-bold text-accent-blue">{fmt(avgOutside)}</span> outside — that's{' '}
-          <span className="font-bold text-white">{Math.abs(delta).toFixed(1)}°C warmer</span> than the
-          air around it, saving an estimated{' '}
-          <span className="font-bold text-accent-teal">{result.energySavedPercent}%</span> on heating
-          compared to a standard structure.
+        <p className="text-[15px] leading-relaxed text-slate-100 max-w-2xl flex items-start gap-2">
+          <IconHome className="w-5 h-5 text-accent-teal shrink-0 mt-0.5" />
+          <span>
+            Inside stays <span className="font-bold text-accent-teal">{fmt(avgInside)}</span> while
+            it's <span className="font-bold text-accent-blue">{fmt(avgOutside)}</span> outside — that's{' '}
+            <span className="font-bold text-white">{Math.abs(delta).toFixed(1)}°C warmer</span> than
+            the air around it, with roughly{' '}
+            <span className="font-bold text-accent-teal">{result.energySavedPercent}% less heating</span>{' '}
+            needed than an unimproved structure in the same spot.
+          </span>
         </p>
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-2xl font-bold" style={{ color: rating.color }}>

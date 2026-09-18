@@ -1,10 +1,11 @@
 import { Select } from '../common/Field';
+import { IconHome, IconDome, IconVault } from '../common/Icons';
 import { useSimulation } from '../../context/SimulationContext';
 
 const SHAPES = [
-  { value: 'rectangular', label: 'House', icon: '▭', hint: 'Classic gabled roof — simple, familiar layout' },
-  { value: 'dome', label: 'Dome', icon: '◗', hint: 'Traditional Ladakhi dome — great heat retention' },
-  { value: 'vault', label: 'Vault', icon: '⏢', hint: 'Glass-fronted lean-to — best direct sun capture' },
+  { value: 'rectangular', label: 'House', Icon: IconHome, hint: 'Classic gabled roof — simple, familiar layout' },
+  { value: 'dome', label: 'Dome', Icon: IconDome, hint: 'Traditional Ladakhi dome — great heat retention' },
+  { value: 'vault', label: 'Vault', Icon: IconVault, hint: 'Glass-fronted lean-to — best direct sun capture' },
 ];
 
 const SIZES = [
@@ -29,9 +30,8 @@ function ShapeButton({ active, onClick, shape }) {
           ? 'bg-accent-blue/15 border-accent-blue text-accent-blue'
           : 'bg-[#0d1224] border-panel-border text-slate-400 hover:border-slate-600'
       }`}
-      title={shape.hint}
     >
-      <span className="text-lg leading-none">{shape.icon}</span>
+      <shape.Icon className="w-5 h-5" />
       <span className="font-medium">{shape.label}</span>
     </button>
   );

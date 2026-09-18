@@ -1,5 +1,7 @@
 import { LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, Legend } from 'recharts';
 import Panel from '../common/Panel';
+import PanelTitle from '../common/PanelTitle';
+import { IconThermometer } from '../common/Icons';
 import { useSimulation } from '../../context/SimulationContext';
 
 export default function InsideTempCard() {
@@ -13,8 +15,11 @@ export default function InsideTempCard() {
   }));
 
   return (
-    <Panel title="🌡️ Temperature Through the Day">
-      <p className="text-[10px] text-slate-500 mb-2">Orange is inside your shelter; blue-dashed is the air outside.</p>
+    <Panel title={<PanelTitle icon={IconThermometer} text="Temperature Through the Day" />}>
+      <p className="text-[10px] text-slate-500 mb-2">
+        The orange line is the air inside your shelter; the dashed blue line is the cold outside. The
+        gap between them is your shelter doing its job.
+      </p>
       <div className="h-36">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -20 }}>

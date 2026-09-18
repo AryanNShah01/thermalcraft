@@ -1,3 +1,5 @@
+import Tooltip from './Tooltip';
+
 export function FieldLabel({ children, action }) {
   return (
     <div className="flex items-center justify-between mb-1.5">
@@ -54,14 +56,15 @@ export function EditableReadoutField({ label, value, unit, overrideValue, onOver
       <div className="flex items-center justify-between">
         <span className="text-[10px] text-slate-500 uppercase tracking-wide">{label}</span>
         {isOverridden ? (
-          <button
-            type="button"
-            onClick={() => onOverrideChange(null)}
-            title="Reset to live reading"
-            className="text-[9px] text-accent-teal hover:text-accent-blue leading-none"
-          >
-            ↺ live
-          </button>
+          <Tooltip text="Reset to the live reading">
+            <button
+              type="button"
+              onClick={() => onOverrideChange(null)}
+              className="text-[9px] text-accent-teal hover:text-accent-blue leading-none"
+            >
+              ↺ live
+            </button>
+          </Tooltip>
         ) : (
           <span className="text-[9px] text-slate-600 leading-none">editable</span>
         )}

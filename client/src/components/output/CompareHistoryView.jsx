@@ -1,5 +1,7 @@
 import ComparisonCard from './ComparisonCard';
 import RunHistoryCard from './RunHistoryCard';
+import PanelTitle from '../common/PanelTitle';
+import { IconSearch } from '../common/Icons';
 
 export default function CompareHistoryView() {
   return (
@@ -12,7 +14,11 @@ export default function CompareHistoryView() {
         </p>
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-[1.3fr_1fr] gap-3">
-        <ComparisonCard limit={10} chartHeightClass="h-[420px]" title="🔍 Top 10 of 84 Combinations Tried" />
+        <ComparisonCard
+          limit={10}
+          chartHeightClass="h-[420px]"
+          title={<PanelTitle icon={IconSearch} text="Top 10 of 84 Combinations Tried" />}
+        />
         <RunHistoryCard maxHeightClass="max-h-[420px]" />
       </div>
     </div>

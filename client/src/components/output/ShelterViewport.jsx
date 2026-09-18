@@ -62,6 +62,15 @@ function Decoration({ decoration }) {
     );
   }
 
+  if (type === 'snowcap') {
+    return (
+      <mesh position={position} receiveShadow>
+        <boxGeometry args={[w, 0.05, h]} />
+        <meshStandardMaterial color="#eef3fa" roughness={0.85} />
+      </mesh>
+    );
+  }
+
   if (type === 'beam') {
     const [length, radius] = size;
     return (

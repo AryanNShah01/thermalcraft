@@ -187,6 +187,10 @@ export function buildShelterGeometry(shape, size, openings = {}) {
   decorations.push({ type: 'trim', position: [0, parapetY, d / 2 + trimEps], size: [w + roofOverhang * 0.4, parapetBandH] });
   decorations.push({ type: 'trim', position: [0, parapetY, -d / 2 - trimEps], size: [w + roofOverhang * 0.4, parapetBandH] });
   decorations.push({ type: 'trim', position: [w / 2 + trimEps, parapetY, 0], size: [d, parapetBandH], rotationY: Math.PI / 2 });
+
+  // A dusting of snow sitting along the ridge line — small touch, but it's
+  // the difference between "generic 3D house" and "this is in the snow."
+  decorations.push({ type: 'snowcap', position: [0, wallH + roofPeak - 0.028 * scale, 0], size: [0.24 * scale, d * 0.96] });
   decorations.push({ type: 'trim', position: [-w / 2 - trimEps, parapetY, 0], size: [d, parapetBandH], rotationY: Math.PI / 2 });
 
   const beamCount = 6;

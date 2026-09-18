@@ -1,8 +1,12 @@
 import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, Cell } from 'recharts';
 import Panel from '../common/Panel';
+import PanelTitle from '../common/PanelTitle';
+import { IconSearch } from '../common/Icons';
 import { useSimulation } from '../../context/SimulationContext';
 
-export default function ComparisonCard({ limit = 6, chartHeightClass = 'h-40', title = '🔍 Comparing Every Option' }) {
+const DEFAULT_TITLE = <PanelTitle icon={IconSearch} text="Comparing Every Option" />;
+
+export default function ComparisonCard({ limit = 6, chartHeightClass = 'h-40', title = DEFAULT_TITLE }) {
   const { comparison, isComparing, comboKey, shape, orientation, size } = useSimulation();
   if (!comparison && !isComparing) return null;
 
@@ -29,7 +33,7 @@ export default function ComparisonCard({ limit = 6, chartHeightClass = 'h-40', t
       )}
 
       <div className="text-[10px] text-slate-500 mb-1.5">
-        Vary geometry · orientation · material layers — top scoring combinations
+        Every shape, direction and material combo we tried, ranked by how warm it keeps you.
       </div>
       <div className={chartHeightClass}>
         <ResponsiveContainer width="100%" height="100%">
