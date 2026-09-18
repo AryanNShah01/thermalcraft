@@ -14,14 +14,10 @@ export default function SolarEnergyCard() {
 
   return (
     <Panel
-      title="2. Prediction of Solar Thermal Energy"
-      action={<span className="text-xs text-accent-orange font-semibold">Total: {result.totalSolarKwh} kWh</span>}
+      title="☀️ Sunlight Captured Today"
+      action={<span className="text-xs text-accent-orange font-semibold">{result.totalSolarKwh} kWh total</span>}
     >
-      <div className="flex justify-between text-[9px] text-slate-500 mb-1 px-1">
-        <span>Peak hours</span>
-        <span>9am–4pm</span>
-        <span>Peak hours</span>
-      </div>
+      <p className="text-[10px] text-slate-500 mb-2">Free heat energy the walls and roof soak up from the sun each hour.</p>
       <div className="h-28">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -20 }}>

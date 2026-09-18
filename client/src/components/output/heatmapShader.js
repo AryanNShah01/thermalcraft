@@ -4,18 +4,31 @@
 // result_extractor.py::_compute_vertical_profile), the gradient is driven by
 // that genuine floor-to-roof stratification. Otherwise it falls back to a
 // purely visual height-based blend with the single average temperature.
+//
+// Unlike a plain unlit colormap (the previous version), this shades against
+// two fixed light directions matching the scene's actual lights plus a
+// fresnel rim term — without that, every surface reads as one flat block
+// of color with no sense of form, which is what made the model look flat
+// and cartoonish rather than like a real lit object.
 const MAX_PROFILE = 12;
 
 export const heatmapVertexShader = /* glsl */ `
   varying vec3 vPos;
+  varying vec3 vNormalW;
+  varying vec3 vViewDir;
   void main() {
     vPos = position;
+    vNormalW = normalize(mat3(modelMatrix) * normal);
+    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vViewDir = normalize(cameraPosition - worldPos.xyz);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
 export const heatmapFragmentShader = /* glsl */ `
   varying vec3 vPos;
+  varying vec3 vNormalW;
+  varying vec3 vViewDir;
   uniform float uMinY;
   uniform float uMaxY;
   uniform float uTempNorm; // 0 = cold (blue-shifted), 1 = warm (red-shifted)
@@ -56,12 +69,31 @@ export const heatmapFragmentShader = /* glsl */ `
     return uProfileTemps[uProfileCount - 1];
   }
 
+  // Cheap hash noise — breaks up flat color banding so large faces don't
+  // read as a single dead-flat plastic block.
+  float hash(vec3 p) {
+    return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+  }
+
   void main() {
     float h = clamp((vPos.y - uMinY) / max(uMaxY - uMinY, 0.001), 0.0, 1.0);
     float heightBlendT = clamp(h * 0.55 + uTempNorm * 0.45, 0.0, 1.0);
     float profileT = clamp(sampleProfile(h), 0.0, 1.0);
     float t = mix(heightBlendT, profileT, uUseProfile);
-    vec3 color = mix(colormap(t), uMaterialTint, 0.12);
+    vec3 base = mix(colormap(t), uMaterialTint, 0.12);
+    base *= 0.97 + hash(vPos * 37.0) * 0.06;
+
+    vec3 n = normalize(vNormalW);
+    vec3 key = normalize(vec3(0.5, 0.78, 0.38));
+    vec3 fill = normalize(vec3(-0.45, 0.25, -0.4));
+    float diffKey = max(dot(n, key), 0.0);
+    float diffFill = max(dot(n, fill), 0.0);
+    float ambient = 0.42;
+    float shade = ambient + diffKey * 0.62 + diffFill * 0.16;
+
+    float fresnel = pow(1.0 - max(dot(n, vViewDir), 0.0), 2.2);
+    vec3 color = base * shade + vec3(1.0) * fresnel * 0.10;
+
     gl_FragColor = vec4(color, 1.0);
   }
 `;

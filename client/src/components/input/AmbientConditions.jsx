@@ -1,5 +1,4 @@
 import { LineChart, Line, BarChart, Bar, ResponsiveContainer, YAxis } from 'recharts';
-import Panel from '../common/Panel';
 import { EditableReadoutField } from '../common/Field';
 import { useSimulation } from '../../context/SimulationContext';
 
@@ -19,16 +18,12 @@ export default function AmbientConditions() {
   }));
 
   return (
-    <Panel
-      title="Ambient Conditions"
-      action={
-        hasClimateOverride ? (
-          <span className="text-[10px] text-accent-teal">Custom reading</span>
-        ) : (
-          <span className="text-[10px] text-slate-500">Live — click a value to override</span>
-        )
-      }
-    >
+    <div>
+      <p className="text-[11px] text-slate-500 mb-3">
+        {hasClimateOverride
+          ? 'Using your custom reading instead of live data.'
+          : "These are today's real conditions — tap a number if you know the actual on-site reading."}
+      </p>
       <div className="grid grid-cols-2 gap-2 mb-3">
         <EditableReadoutField
           label="Avg Temp"
@@ -93,10 +88,10 @@ export default function AmbientConditions() {
         </div>
       </div>
       <div className="flex justify-between text-[9px] text-slate-600 mt-1 px-0.5">
-        <span>0</span>
-        <span>Time (24hrs)</span>
-        <span>24</span>
+        <span>12am</span>
+        <span>Time of day</span>
+        <span>12am</span>
       </div>
-    </Panel>
+    </div>
   );
 }

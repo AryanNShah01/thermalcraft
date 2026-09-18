@@ -13,11 +13,8 @@ export default function InsideTempCard() {
   }));
 
   return (
-    <Panel title="1. Prediction of Inside Temperature">
-      <div className="flex items-center justify-between text-[10px] text-slate-500 mb-1 px-1">
-        <span>Night</span>
-        <span>Day</span>
-      </div>
+    <Panel title="🌡️ Temperature Through the Day">
+      <p className="text-[10px] text-slate-500 mb-2">Orange is inside your shelter; blue-dashed is the air outside.</p>
       <div className="h-36">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -20 }}>

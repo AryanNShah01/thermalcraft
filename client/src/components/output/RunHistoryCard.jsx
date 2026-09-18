@@ -6,7 +6,7 @@ export default function RunHistoryCard({ maxHeightClass = 'max-h-40' }) {
   if (!history?.length) return null;
 
   return (
-    <Panel title="Run History" action={<span className="text-[10px] text-slate-400">Persisted (SQLite)</span>}>
+    <Panel title="📋 Your Past Runs" action={<span className="text-[10px] text-slate-400">Auto-saved</span>}>
       <div className={`space-y-1.5 overflow-y-auto ${maxHeightClass}`}>
         {history.map((run) => (
           <div

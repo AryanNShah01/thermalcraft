@@ -1,5 +1,6 @@
 import Panel from '../common/Panel';
 import ShelterViewport from './ShelterViewport';
+import HeadlineSummary from './HeadlineSummary';
 import InsideTempCard from './InsideTempCard';
 import SolarEnergyCard from './SolarEnergyCard';
 import HeatFlowCard from './HeatFlowCard';
@@ -11,12 +12,12 @@ export default function OutputDashboard() {
 
   return (
     <div className="flex-1 h-full overflow-y-auto p-3">
-      <div className="panel-label px-1 mb-3">Output Dashboard — Thermal Analysis Results</div>
+      <HeadlineSummary />
 
-      <div className="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-3">
+      <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-3">
         <div className="space-y-3 min-w-0">
-          <Panel title="3D View" className="relative">
-            <div className="h-[360px] -m-4 relative">
+          <Panel title="3D Shelter Model" className="relative">
+            <div className="h-[520px] -m-4 relative">
               <ShelterViewport />
               {isRunning && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/50 backdrop-blur-[1px]">

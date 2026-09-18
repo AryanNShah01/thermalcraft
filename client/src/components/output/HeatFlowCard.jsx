@@ -19,12 +19,10 @@ export default function HeatFlowCard() {
 
   return (
     <Panel
-      title="3. Heat Flow Analysis"
-      action={<span className="text-xs text-slate-300 font-semibold">Total: {totalW} W</span>}
+      title="🔥 Where Heat Escapes at Night"
+      action={<span className="text-xs text-slate-300 font-semibold">{totalW} W total loss</span>}
     >
-      <div className="flex items-center justify-around mb-2 text-[10px] text-slate-400">
-        <span>🌙 Nighttime · Total Heat Losses (W)</span>
-      </div>
+      <p className="text-[10px] text-slate-500 mb-2">The bigger the bar, the more that part of your shelter leaks heat overnight.</p>
       <div className="grid grid-cols-3 gap-2 mb-2">
         {data.map((d) => (
           <div

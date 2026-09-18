@@ -1,4 +1,3 @@
-import Panel from '../common/Panel';
 import { Select } from '../common/Field';
 import { useSimulation } from '../../context/SimulationContext';
 
@@ -26,30 +25,37 @@ export default function LocationSection() {
   const activeRegion = regions.find((r) => r.value === region);
 
   return (
-    <Panel title="Location Data" action={<span className="text-[10px] text-accent-blue">Live weather</span>}>
-      <div className="grid grid-cols-2 gap-2 mb-2">
-        <Select value={region} onChange={setRegion} options={regionOptions} />
-        <Select value={season} onChange={setSeason} options={SEASONS} />
-      </div>
+    <div>
+      <p className="text-[11px] text-slate-500 mb-3">
+        Pick a region and season — we'll pull real recent weather for it automatically.
+      </p>
       <div className="grid grid-cols-2 gap-2 mb-3">
-        <div className="text-[11px] text-slate-500 flex items-center">Latitude/Longitude</div>
-        <div className="text-[11px] text-slate-300 font-mono text-right">
-          {activeRegion ? `${activeRegion.latitude}° N · ${activeRegion.longitude}° E` : '—'}
+        <div>
+          <div className="text-[10px] text-slate-500 mb-1">Region</div>
+          <Select value={region} onChange={setRegion} options={regionOptions} />
+        </div>
+        <div>
+          <div className="text-[10px] text-slate-500 mb-1">Season</div>
+          <Select value={season} onChange={setSeason} options={SEASONS} />
         </div>
       </div>
-      {activeRegion && (
-        <div className="grid grid-cols-2 gap-2 mb-3">
-          <div className="text-[11px] text-slate-500 flex items-center">Elevation</div>
-          <div className="text-[11px] text-slate-300 font-mono text-right">{activeRegion.elevationM} m</div>
-        </div>
-      )}
       <div>
-        <div className="text-[11px] text-slate-500 mb-1">Date Range Selector</div>
+        <div className="text-[10px] text-slate-500 mb-1">Week to simulate</div>
         <Select value={dateRange} onChange={setDateRange} options={dateRangePresets} />
       </div>
-      {climate && (
-        <p className="text-[10px] text-slate-500 mt-2">{climate.label}</p>
-      )}
-    </Panel>
+      <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-panel-border/60">
+        <div className="text-[10px] text-slate-500 flex items-center">Coordinates</div>
+        <div className="text-[10px] text-slate-400 font-mono text-right">
+          {activeRegion ? `${activeRegion.latitude}°N, ${activeRegion.longitude}°E` : '—'}
+        </div>
+        {activeRegion && (
+          <>
+            <div className="text-[10px] text-slate-500 flex items-center">Elevation</div>
+            <div className="text-[10px] text-slate-400 font-mono text-right">{activeRegion.elevationM} m</div>
+          </>
+        )}
+      </div>
+      {climate && <p className="text-[10px] text-accent-blue mt-2">✓ {climate.label}</p>}
+    </div>
   );
 }

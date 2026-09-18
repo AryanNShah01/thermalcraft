@@ -178,6 +178,28 @@ export function buildShelterGeometry(shape, size, openings = {}) {
     decorations.push({ type: 'door', position: [x, doorH / 2, d / 2 + 0.02], size: [0.26 * scale, doorH] });
   });
 
+  // Maroon parapet trim band + wood beam-ends under the roofline — the
+  // single most recognizable feature of vernacular Ladakhi flat/low-slope
+  // roof houses (a dark band at the eave line with exposed timber ends).
+  const parapetBandH = 0.09 * scale;
+  const parapetY = wallH - parapetBandH / 2;
+  const trimEps = 0.016;
+  decorations.push({ type: 'trim', position: [0, parapetY, d / 2 + trimEps], size: [w + roofOverhang * 0.4, parapetBandH] });
+  decorations.push({ type: 'trim', position: [0, parapetY, -d / 2 - trimEps], size: [w + roofOverhang * 0.4, parapetBandH] });
+  decorations.push({ type: 'trim', position: [w / 2 + trimEps, parapetY, 0], size: [d, parapetBandH], rotationY: Math.PI / 2 });
+  decorations.push({ type: 'trim', position: [-w / 2 - trimEps, parapetY, 0], size: [d, parapetBandH], rotationY: Math.PI / 2 });
+
+  const beamCount = 6;
+  for (let i = 0; i < beamCount; i++) {
+    const t = i / (beamCount - 1);
+    const bx = -w * 0.42 + t * w * 0.84;
+    decorations.push({
+      type: 'beam',
+      position: [bx, parapetY, d / 2 + trimEps + 0.05 * scale],
+      size: [0.11 * scale, 0.022 * scale],
+    });
+  }
+
   const windowCount = Math.min(windows, 6);
   const windowY = wallH * 0.62;
   const windowSize = 0.15 * scale;

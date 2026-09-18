@@ -26,6 +26,10 @@ const MATERIAL_COMBOS = [
   'pu-foam+pcm',
 ];
 
+// Matches the friendlier shape names shown in ShelterDesignSection.jsx
+// (e.g. "rectangular" reads as "House" everywhere in the UI now).
+const SHAPE_DISPLAY_NAMES = { rectangular: 'House', dome: 'Dome', vault: 'Vault' };
+
 // Uses each material's own display `name` (e.g. "PCM", "PU Foam") instead of
 // title-casing the id, so acronyms don't get mangled into "Pcm" / "Pu Foam".
 function labelForCombo({ materialCombo, orientation, shape }) {
@@ -33,7 +37,7 @@ function labelForCombo({ materialCombo, orientation, shape }) {
     .split('+')
     .map((id) => materialsById[id]?.name || id)
     .join(' + ');
-  const shapeLabel = shape[0].toUpperCase() + shape.slice(1);
+  const shapeLabel = SHAPE_DISPLAY_NAMES[shape] || shape[0].toUpperCase() + shape.slice(1);
   const orientationLabel = orientation[0].toUpperCase() + orientation.slice(1);
   return `${shapeLabel} + ${orientationLabel} + ${matLabel}`;
 }

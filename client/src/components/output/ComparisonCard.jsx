@@ -2,7 +2,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContaine
 import Panel from '../common/Panel';
 import { useSimulation } from '../../context/SimulationContext';
 
-export default function ComparisonCard({ limit = 6, chartHeightClass = 'h-40', title = '5. Optimization & Comparison' }) {
+export default function ComparisonCard({ limit = 6, chartHeightClass = 'h-40', title = '🔍 Comparing Every Option' }) {
   const { comparison, isComparing, comboKey, shape, orientation, size } = useSimulation();
   if (!comparison && !isComparing) return null;
 
