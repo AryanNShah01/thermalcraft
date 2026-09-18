@@ -1,19 +1,7 @@
 import { useSimulation } from '../context/SimulationContext';
 
-const SOURCE_LABELS = {
-  mock: 'Mock',
-  'ansys-live': 'ANSYS Live',
-  database: 'Database',
-  interpolated: 'Interpolated',
-  'open-meteo': 'Live Weather',
-  'static-fallback': 'Offline Fallback',
-  'derived-fallback': 'Offline Fallback',
-  'user-override': 'Custom Reading',
-};
-
 export default function TopBar() {
   const { isRunning, progress, result } = useSimulation();
-  const sourceLabel = SOURCE_LABELS[result?.source] || (result?.source ? result.source : 'Mock');
 
   return (
     <header className="h-14 shrink-0 border-b border-panel-border bg-panel flex items-center justify-between px-5">
@@ -45,9 +33,6 @@ export default function TopBar() {
       </div>
 
       <div className="flex items-center gap-3">
-        <span className="text-[10px] px-2 py-1 rounded-full bg-[#0d1224] border border-panel-border text-accent-teal font-medium tracking-wide">
-          Data Source: {sourceLabel}
-        </span>
         <span className="text-xs text-slate-500 font-semibold tracking-widest">SIH 2026</span>
       </div>
     </header>
