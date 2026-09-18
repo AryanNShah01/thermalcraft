@@ -67,6 +67,18 @@ MATERIAL_DB: Dict[str, Dict[str, float]] = {
         "specific_heat": 2100.0,
         "thickness_m": 0.25,
     },
+    "stone-masonry": {
+        "conductivity": 1.7,
+        "density": 2600.0,
+        "specific_heat": 920.0,
+        "thickness_m": 0.45,
+    },
+    "mud-brick": {
+        "conductivity": 0.46,
+        "density": 1600.0,
+        "specific_heat": 840.0,
+        "thickness_m": 0.35,
+    },
 }
 
 # Standard Climate baseline hourly profiles
@@ -164,8 +176,29 @@ def map_request_to_physics_input(req: SimulationRequest) -> SimulationInput:
     tokens = [t.strip() for t in combo_str.split("+") if t.strip()]
 
     has_pcm = "pcm" in tokens
-    primary_mat_id = tokens[0] if tokens and tokens[0] != "pcm" else (tokens[1] if len(tokens) > 1 else "rammed-earth")
-    primary_props = MATERIAL_DB.get(primary_mat_id, MATERIAL_DB["rammed-earth"])
+    # A 'custom' layer always wins the primary-wall-material slot, regardless
+    # of where it appears in the combo string — otherwise e.g.
+    # "rammed-earth+custom" would silently solve as plain rammed earth,
+    # ignoring the user-typed properties entirely.
+    non_pcm_tokens = [t for t in tokens if t != "pcm"]
+    if "custom" in non_pcm_tokens:
+        primary_mat_id = "custom"
+    elif non_pcm_tokens:
+        primary_mat_id = non_pcm_tokens[0]
+    else:
+        primary_mat_id = "rammed-earth"
+
+    if primary_mat_id == "custom" and req.custom_conductivity_w_m_k is not None:
+        # User-typed material — not in MATERIAL_DB, use the raw properties
+        # sent alongside the 'custom' token instead of a lookup.
+        primary_props = {
+            "conductivity": req.custom_conductivity_w_m_k,
+            "density": req.custom_density_kg_m3 or 1200.0,
+            "specific_heat": req.custom_specific_heat_j_kg_k or 1000.0,
+            "thickness_m": req.custom_thickness_m or 0.25,
+        }
+    else:
+        primary_props = MATERIAL_DB.get(primary_mat_id, MATERIAL_DB["rammed-earth"])
 
     wall_mat = MaterialLayer(
         name=primary_mat_id.replace("-", " ").title(),

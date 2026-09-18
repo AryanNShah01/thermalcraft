@@ -24,6 +24,13 @@ class SimulationRequest(BaseModel):
     occupant_count: Optional[int] = None
     air_changes_per_hour: Optional[float] = None
 
+    # User-typed custom material properties — used in place of the built-in
+    # material property table when materialCombo contains a 'custom' token.
+    custom_conductivity_w_m_k: Optional[float] = None
+    custom_density_kg_m3: Optional[float] = None
+    custom_specific_heat_j_kg_k: Optional[float] = None
+    custom_thickness_m: Optional[float] = None
+
 
 class TimeSeriesData(BaseModel):
     hours: List[int]

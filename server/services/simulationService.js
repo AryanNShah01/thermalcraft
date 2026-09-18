@@ -48,9 +48,21 @@ function seededRandom(seedStr) {
  * optimization/comparison sweep, so "which combo is best" is always computed
  * the same way rather than duplicated per call site.
  */
-export function computeCombinedFactor({ materialCombo, orientation, size, shape }) {
+export function computeCombinedFactor({ materialCombo, orientation, size, shape, customMaterial }) {
   const ids = (materialCombo || 'rammed-earth').split('+').map((s) => s.trim()).filter(Boolean);
-  const layers = ids.map((id) => materialsById[id]).filter(Boolean);
+  const layers = ids
+    .map((id) => {
+      if (id === 'custom' && customMaterial) {
+        return {
+          thicknessCm: Number(customMaterial.thicknessCm) || 25,
+          thermalConductivity: Number(customMaterial.thermalConductivity) || 0.3,
+          density: Number(customMaterial.density) || 800,
+          heatCapacity: Number(customMaterial.heatCapacity) || 1.0,
+        };
+      }
+      return materialsById[id];
+    })
+    .filter(Boolean);
   const effectiveLayers = layers.length ? layers : [materials[0]];
 
   const resistanceSum = effectiveLayers.reduce(
@@ -138,9 +150,9 @@ const REFERENCE_AMBIENT_C = -18.2;
 const REFERENCE_SOLAR_IRRADIANCE = 1950;
 
 function generateMockResult(comboKey, params, climate, mostEfficientCombo) {
-  const { materialCombo, orientation, size, shape, openings } = params;
+  const { materialCombo, orientation, size, shape, openings, customMaterial } = params;
   const rand = seededRandom(comboKey);
-  const { combinedFactor, insulationScore } = computeCombinedFactor({ materialCombo, orientation, size, shape });
+  const { combinedFactor, insulationScore } = computeCombinedFactor({ materialCombo, orientation, size, shape, customMaterial });
   const openingsLossFactor = computeOpeningsLossFactor(openings);
 
   const ambientValues = climate.ambientTemp.values;

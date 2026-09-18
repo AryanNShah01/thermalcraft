@@ -109,6 +109,15 @@ export function SimulationProvider({ children }) {
     [wallLayers]
   );
 
+  // At most one 'custom' layer is ever allowed (enforced in the UI), so its
+  // properties can travel as a single flat object alongside the combo string
+  // — same pattern as climateOverride above — instead of needing to encode
+  // per-layer values into the comboKey itself.
+  const customMaterial = useMemo(
+    () => wallLayers.find((l) => l.materialId === 'custom')?.customProps || null,
+    [wallLayers]
+  );
+
   // Identifies "the inputs behind the result currently on screen" so we can
   // tell whether the user has changed anything since the last run.
   const buildSnapshot = useCallback(
@@ -122,8 +131,9 @@ export function SimulationProvider({ children }) {
         season,
         openings,
         climateOverride: hasClimateOverride ? climateOverride : null,
+        customMaterial,
       }),
-    [orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride]
+    [orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride, customMaterial]
   );
   const currentSnapshot = buildSnapshot(comboKey);
   const hasPendingChanges = lastRunSnapshot !== null && lastRunSnapshot !== currentSnapshot;
@@ -139,10 +149,11 @@ export function SimulationProvider({ children }) {
         season,
         openings,
         climateOverride: hasClimateOverride ? climateOverride : undefined,
+        customMaterial: customMaterial || undefined,
       });
       setResult(data);
     },
-    [orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride]
+    [orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride, customMaterial]
   );
 
   const loadComparison = useCallback(async () => {
@@ -199,6 +210,17 @@ export function SimulationProvider({ children }) {
     setWallLayers((layers) => [...layers, { uid: nextLayerUid(), materialId }]);
   }, []);
 
+  // Only one custom layer is allowed at a time — its raw properties (not a
+  // material id) travel through the whole stack as the separate
+  // `customMaterial` object above, so a second one would be ambiguous.
+  const addCustomLayer = useCallback((customProps) => {
+    setWallLayers((layers) =>
+      layers.some((l) => l.materialId === 'custom')
+        ? layers
+        : [...layers, { uid: nextLayerUid(), materialId: 'custom', customProps }]
+    );
+  }, []);
+
   const removeLayer = useCallback((uid) => {
     setWallLayers((layers) => (layers.length > 1 ? layers.filter((l) => l.uid !== uid) : layers));
   }, []);
@@ -219,6 +241,7 @@ export function SimulationProvider({ children }) {
         season,
         openings,
         climateOverride: hasClimateOverride ? climateOverride : undefined,
+        customMaterial: customMaterial || undefined,
       });
       setProgress(100);
       setResult(data);
@@ -231,7 +254,7 @@ export function SimulationProvider({ children }) {
         setProgress(0);
       }, 350);
     }
-  }, [comboKey, orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride, buildSnapshot]);
+  }, [comboKey, orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride, customMaterial, buildSnapshot]);
 
   const value = {
     regions,
@@ -266,8 +289,10 @@ export function SimulationProvider({ children }) {
 
     wallLayers,
     addLayer,
+    addCustomLayer,
     removeLayer,
     comboKey,
+    customMaterial,
 
     result,
     isRunning,

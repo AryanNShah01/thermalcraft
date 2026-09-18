@@ -31,7 +31,7 @@ router.get('/climate', async (req, res) => {
 });
 
 router.get('/simulation-result', async (req, res) => {
-  const { materialCombo, orientation, size, shape, region, season, openings, climateOverride } = req.query;
+  const { materialCombo, orientation, size, shape, region, season, openings, climateOverride, customMaterial } = req.query;
   const result = await getResult({
     materialCombo,
     orientation,
@@ -41,18 +41,19 @@ router.get('/simulation-result', async (req, res) => {
     season,
     openings: parseJsonParam(openings),
     climateOverride: parseJsonParam(climateOverride),
+    customMaterial: parseJsonParam(customMaterial),
   });
   res.json(result);
 });
 
 // Runs full simulation via ANSYS MAPDL (or mock fallback)
 router.post('/run-simulation', async (req, res) => {
-  const { materialCombo, orientation, size, shape, region, season, openings, climateOverride } = req.body || {};
+  const { materialCombo, orientation, size, shape, region, season, openings, climateOverride, customMaterial } = req.body || {};
   if (config.simulationMode === 'mock') {
     const delayMs = 1000 + Math.round(Math.random() * 1000);
     await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
-  const params = { materialCombo, orientation, size, shape, region, season, openings, climateOverride };
+  const params = { materialCombo, orientation, size, shape, region, season, openings, climateOverride, customMaterial };
   const result = await getResult(params);
   recordRun(params, result);
   res.json(result);

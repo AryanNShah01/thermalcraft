@@ -38,5 +38,25 @@
     "heatCapacity": 2.1,
     "color": "#5b7fd6",
     "description": "Multi-layer engineered composite panel — balances mass and insulation."
+  },
+  {
+    "id": "stone-masonry",
+    "name": "Stone Masonry",
+    "thicknessCm": 45,
+    "density": 2600.0,
+    "thermalConductivity": 1.7,
+    "heatCapacity": 0.92,
+    "color": "#7a7d85",
+    "description": "Local dry/mud-mortar stone walls, traditional in Ladakhi houses and monasteries — very high thermal mass, slower to heat but holds it longest."
+  },
+  {
+    "id": "mud-brick",
+    "name": "Sun-Dried Mud Brick",
+    "thicknessCm": 35,
+    "density": 1600.0,
+    "thermalConductivity": 0.46,
+    "heatCapacity": 0.84,
+    "color": "#c99a5e",
+    "description": "Unfired adobe brick laid in mud mortar — the most common traditional Ladakhi wall material alongside rammed earth."
   }
 ]

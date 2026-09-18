@@ -64,6 +64,24 @@ export async function requestAnsysSimulation(params) {
     overrideFields.wind_speed_m_s = Number(climateOverride.windSpeed);
   }
 
+  // Custom material properties, if the wall assembly includes a user-typed
+  // 'custom' layer — mapped onto the FastAPI schema's custom_* fields, which
+  // take precedence over the built-in material property table for that layer.
+  const customMaterial = params.customMaterial || {};
+  const customFields = {};
+  if (Number.isFinite(Number(customMaterial.thermalConductivity))) {
+    customFields.custom_conductivity_w_m_k = Number(customMaterial.thermalConductivity);
+  }
+  if (Number.isFinite(Number(customMaterial.density))) {
+    customFields.custom_density_kg_m3 = Number(customMaterial.density);
+  }
+  if (Number.isFinite(Number(customMaterial.heatCapacity))) {
+    customFields.custom_specific_heat_j_kg_k = Number(customMaterial.heatCapacity) * 1000;
+  }
+  if (Number.isFinite(Number(customMaterial.thicknessCm))) {
+    customFields.custom_thickness_m = Number(customMaterial.thicknessCm) / 100;
+  }
+
   const payload = {
     materialCombo: params.materialCombo || 'rammed-earth',
     orientation: params.orientation || 'south',
@@ -73,6 +91,7 @@ export async function requestAnsysSimulation(params) {
     season: params.season || 'winter',
     air_changes_per_hour: airChangesPerHour,
     ...overrideFields,
+    ...customFields,
   };
 
   const response = await fetch(url, {
