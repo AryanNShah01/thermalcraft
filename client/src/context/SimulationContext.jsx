@@ -1,11 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   fetchClimate,
   fetchComparison,
   fetchHistory,
   fetchMaterials,
   fetchRegions,
-  fetchSimulationResult,
   runSimulation,
 } from '../api/client';
 
@@ -158,28 +157,9 @@ export function SimulationProvider({ children }) {
   // page describes these, not whatever the user has edited since.
   const resultInputs = useMemo(() => (lastRunSnapshot ? JSON.parse(lastRunSnapshot) : null), [lastRunSnapshot]);
 
-  // Bumped only when an explicit "Run Simulation" finishes (not the silent
-  // first load), so the app can open the Results page at the right moment.
+  // Bumped only when an explicit "Run Simulation" finishes, so the app can
+  // open the Results page at the right moment.
   const [completedRunCount, setCompletedRunCount] = useState(0);
-
-  const fetchResultFor = useCallback(
-    async (materialCombo) => {
-      const data = await fetchSimulationResult({
-        materialCombo,
-        orientation,
-        size,
-        shape,
-        region,
-        season,
-        dateRange,
-        openings,
-        climateOverride: hasClimateOverride ? climateOverride : undefined,
-        customMaterial: customMaterial || undefined,
-      });
-      setResult(data);
-    },
-    [orientation, size, shape, region, season, dateRange, openings, climateOverride, hasClimateOverride, customMaterial]
-  );
 
   const loadComparison = useCallback(async () => {
     setIsComparing(true);
@@ -191,40 +171,11 @@ export function SimulationProvider({ children }) {
     }
   }, [region, season, size, openings]);
 
-  // Load ONE initial result as soon as materials/wall layers are ready, so
-  // the page isn't blank on first paint. Deliberately does NOT re-run on
-  // every later input change — only the explicit "Run Simulation" button
-  // does that (see runFullSimulation below). Firing once off [materials.length]
-  // works because that value only ever goes 0 -> N, exactly once.
-  //
-  // Guarded with a ref (not just the lastRunSnapshot state check) because
-  // React StrictMode double-invokes effects in dev — both invocations run
-  // before the first fetch's state update commits, so a state-only guard
-  // lets a real ANSYS solve (~15s, a real license slot) fire twice on every
-  // page load. The ref is set synchronously, so the second invocation sees
-  // it immediately and bails out.
-  const initialFetchStartedRef = useRef(false);
-  useEffect(() => {
-    if (materials.length && wallLayers.length && lastRunSnapshot === null && !initialFetchStartedRef.current) {
-      initialFetchStartedRef.current = true;
-      setIsRunning(true);
-      setProgress(0);
-      const tick = setInterval(() => {
-        setProgress((p) => Math.min(92, p + Math.random() * 12 + 4));
-      }, 220);
-      fetchResultFor(comboKey)
-        .then(() => setLastRunSnapshot(buildSnapshot(comboKey)))
-        .finally(() => {
-          clearInterval(tick);
-          setProgress(100);
-          setTimeout(() => {
-            setIsRunning(false);
-            setProgress(0);
-          }, 350);
-        });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [materials.length]);
+  // Deliberately no auto-run on load or on input change — a simulation is a
+  // real ~10-20s ANSYS finite-element solve (a real license slot), so it only
+  // ever runs when the user explicitly clicks "Run Simulation" (see
+  // runFullSimulation below). The 3D model still updates live as inputs
+  // change; only the solved result waits for an explicit run.
 
   // Re-run the optimization/comparison sweep whenever the site/geometry context changes.
   useEffect(() => {
