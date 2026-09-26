@@ -18,8 +18,8 @@ function ScoreMath({ score, heatFlow }) {
     return (
       <div className="font-mono text-[12px] text-slate-300 leading-relaxed space-y-0.5">
         <div>
-          heat lost = {heatFlow.roofW} (roof) + {heatFlow.wallW} (walls) + {heatFlow.openingsW} (air) ={' '}
-          <span className="text-accent-orange">{score.totalLossW} W</span>
+          net heat lost = {heatFlow.roofW} ({heatFlow.roofW < 0 ? 'roof, gaining' : 'roof'}) + {heatFlow.wallW} (walls) +{' '}
+          {heatFlow.openingsW} (air) = <span className="text-accent-orange">{score.totalLossW} W</span>
         </div>
         <div>
           per degree = {score.totalLossW} W ÷ {score.deltaT}°C inside-outside gap = {score.heatLossCoeff} W/K

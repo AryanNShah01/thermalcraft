@@ -12,6 +12,11 @@ import { GoogleGenAI, ApiError } from '@google/genai';
 // Latest stable Flash per ai.google.dev/gemini-api/docs/models (checked Sep 2026);
 // the 2.5 generation is restricted to accounts that already used it.
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+// gemini-3.8-flash occasionally returns 503 "high demand" at peak times —
+// a real, transient capacity issue on Google's side, not an auth or request
+// problem. One retry on a smaller, less-contended model in the same family
+// turns a would-be fallback-to-rule-based into a still-live AI answer.
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
 const TIMEOUT_MS = 30000;
 
 const SYSTEM_INSTRUCTION = `You are a building-physics advisor inside ThermalCraft, a tool that helps ordinary people (not engineers) design passive-solar shelters for cold, high-altitude places like Ladakh.
@@ -103,9 +108,9 @@ export async function summarizeResult(inputs, result, analysis) {
     factorRatings: analysis.factors.map(({ label, value, unit, rating }) => ({ label, value, unit, rating })),
   };
 
-  try {
+  const attempt = async (model) => {
     const response = await ai.models.generateContent({
-      model: MODEL,
+      model,
       contents: `Simulation data:\n${JSON.stringify(payload, null, 2)}`,
       config: {
         systemInstruction: SYSTEM_INSTRUCTION,
@@ -115,21 +120,32 @@ export async function summarizeResult(inputs, result, analysis) {
         abortSignal: AbortSignal.timeout(TIMEOUT_MS),
       },
     });
-
     const parsed = JSON.parse(response.text || '{}');
     if (typeof parsed.summary !== 'string' || !Array.isArray(parsed.optimizations)) {
       throw new Error('Gemini returned an unexpected shape');
     }
-    const out = { summary: parsed.summary, optimizations: parsed.optimizations.slice(0, 4), source: 'gemini', model: MODEL };
-    cache.set(cacheKey, out);
-    return out;
-  } catch (err) {
-    const reason = err instanceof ApiError ? `Gemini API error ${err.status}` : err.message;
-    console.warn(`[summaryService] ${reason} — using rule-based summary.`);
-    return {
-      ...ruleBasedSummary(analysis, result),
-      source: 'rule-based',
-      note: `AI summary unavailable (${reason}); showing an automated summary instead.`,
-    };
+    return { summary: parsed.summary, optimizations: parsed.optimizations.slice(0, 4), source: 'gemini', model };
+  };
+
+  let lastReason;
+  for (const model of [MODEL, FALLBACK_MODEL]) {
+    try {
+      const out = await attempt(model);
+      cache.set(cacheKey, out);
+      return out;
+    } catch (err) {
+      lastReason = err instanceof ApiError ? `Gemini API error ${err.status}` : err.message;
+      // Only worth retrying on a transient capacity issue — a real request
+      // problem (bad schema, auth, quota) will fail on the fallback too.
+      if (!(err instanceof ApiError) || err.status !== 503 || model === FALLBACK_MODEL) break;
+      console.warn(`[summaryService] ${lastReason} on ${model} — retrying on ${FALLBACK_MODEL}.`);
+    }
   }
+
+  console.warn(`[summaryService] ${lastReason} — using rule-based summary.`);
+  return {
+    ...ruleBasedSummary(analysis, result),
+    source: 'rule-based',
+    note: `AI summary unavailable (${lastReason}); showing an automated summary instead.`,
+  };
 }

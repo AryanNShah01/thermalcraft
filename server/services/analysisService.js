@@ -205,10 +205,11 @@ export function analyzeResult(inputs = {}, result = {}) {
       value: share(hf.openingsW || 0),
       unit: '% of total',
       rating: rate(share(hf.openingsW || 0), (s) => s <= 25, (s) => s <= 40),
-      detail: `Roof ${share(hf.roofW || 0)}% · walls & floor ${share(hf.wallW || 0)}% · openings ${share(hf.openingsW || 0)}% of ${round(
-        totalLossW,
-        1
-      )} W total.`,
+      detail: `${
+        (hf.roofW || 0) < 0
+          ? `Roof is gaining ${round(Math.abs(hf.roofW), 0)}W from the sun (offsetting the rest) · `
+          : `Roof ${share(hf.roofW || 0)}% · `
+      }walls & floor ${share(hf.wallW || 0)}% · openings ${share(hf.openingsW || 0)}% of ${round(totalLossW, 1)} W net.`,
       science:
         'Glazing and doors have far lower thermal resistance than solid walls, so they leak disproportionately for their small area.',
     },
