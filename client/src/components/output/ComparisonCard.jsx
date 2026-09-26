@@ -26,14 +26,13 @@ export default function ComparisonCard({ limit = 6, chartHeightClass = 'h-40', t
         <div className="mb-3 rounded border border-accent-teal/40 bg-accent-teal/10 px-3 py-2">
           <div className="text-[9px] text-accent-teal uppercase tracking-wide">Recommended Design</div>
           <div className="text-sm text-slate-100 font-semibold">{comparison.best.label}</div>
-          <div className="text-[10px] text-slate-400">
-            Efficiency {comparison.best.efficiencyScore}% · Energy saved {comparison.best.energySavedPercent}%
-          </div>
+          <div className="text-[10px] text-slate-400">Quick-estimate score {comparison.best.efficiencyScore}</div>
         </div>
       )}
 
       <div className="text-[10px] text-slate-500 mb-1.5">
-        Every shape, direction and material combo we tried, ranked by how warm it keeps you.
+        Every shape, direction and material combo, ranked by a fast estimate so all of them can be compared instantly.
+        These are ranking scores, not ANSYS results — run a design to get its real, solved score.
       </div>
       <div className={chartHeightClass}>
         <ResponsiveContainer width="100%" height="100%">
@@ -52,7 +51,7 @@ export default function ComparisonCard({ limit = 6, chartHeightClass = 'h-40', t
               contentStyle={{ background: '#12182b', border: '1px solid #26304f', fontSize: 11 }}
               labelStyle={{ color: '#cbd5e1' }}
               itemStyle={{ color: '#e2e8f0' }}
-              formatter={(v) => [`${v}%`, 'Efficiency']}
+              formatter={(v) => [v, 'Estimate score']}
             />
             <Bar dataKey="efficiencyScore" radius={[0, 3, 3, 0]}>
               {top.map((d) => (

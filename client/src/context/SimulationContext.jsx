@@ -11,17 +11,27 @@ import {
 
 const SimulationContext = createContext(null);
 
+// Must match DATE_WINDOWS in server/services/weatherService.js.
+const LIVE_OPTION = { value: 'live', label: 'Live — today’s real weather' };
 const DATE_RANGE_PRESETS = {
   winter: [
-    { value: 'jan1-7', label: 'Jan 1 – Jan 7' },
-    { value: 'jan8-14', label: 'Jan 8 – Jan 14' },
-    { value: 'dec15-21', label: 'Dec 15 – Dec 21' },
+    LIVE_OPTION,
+    { value: 'jan1-7', label: 'Past week: Jan 1 – Jan 7' },
+    { value: 'jan8-14', label: 'Past week: Jan 8 – Jan 14' },
+    { value: 'dec15-21', label: 'Past week: Dec 15 – Dec 21' },
   ],
   summer: [
-    { value: 'jul1-7', label: 'Jul 1 – Jul 7' },
-    { value: 'jul8-14', label: 'Jul 8 – Jul 14' },
-    { value: 'jun20-26', label: 'Jun 20 – Jun 26' },
+    LIVE_OPTION,
+    { value: 'jul1-7', label: 'Past week: Jul 1 – Jul 7' },
+    { value: 'jul8-14', label: 'Past week: Jul 8 – Jul 14' },
+    { value: 'jun20-26', label: 'Past week: Jun 20 – Jun 26' },
   ],
+};
+
+// Ladakh's cold season runs roughly Oct–Mar (mirrors seasonForDate on the server).
+const currentSeason = () => {
+  const m = new Date().getMonth() + 1;
+  return m >= 4 && m <= 9 ? 'summer' : 'winter';
 };
 
 let layerUid = 0;
@@ -30,8 +40,19 @@ const nextLayerUid = () => `layer-${++layerUid}-${Date.now()}`;
 export function SimulationProvider({ children }) {
   const [regions, setRegions] = useState([]);
   const [region, setRegion] = useState('ladakh');
-  const [season, setSeason] = useState('winter');
-  const [dateRange, setDateRange] = useState('jan1-7');
+  const [season, setSeasonState] = useState(currentSeason);
+  const [dateRange, setDateRangeState] = useState('live');
+
+  // Live mode always means "now", so its season is today's; picking a season
+  // yourself switches to that season's first real past week.
+  const setSeason = useCallback((s) => {
+    setSeasonState(s);
+    setDateRangeState(DATE_RANGE_PRESETS[s][1].value);
+  }, []);
+  const setDateRange = useCallback((d) => {
+    setDateRangeState(d);
+    if (d === 'live') setSeasonState(currentSeason());
+  }, []);
 
   const [shape, setShape] = useState('dome');
   const [size, setSize] = useState('medium');
@@ -92,17 +113,12 @@ export function SimulationProvider({ children }) {
     fetchHistory(10).then(setHistory);
   }, []);
 
-  // Re-fetch the climate profile whenever region/season changes, and drop
-  // any manual override — it belonged to the previous site's readings.
+  // Re-fetch the climate profile whenever the site or date window changes,
+  // and drop any manual override — it belonged to the previous readings.
   useEffect(() => {
-    fetchClimate(region, season).then(setClimate);
+    fetchClimate(region, season, dateRange).then(setClimate);
     setClimateOverride({ avgTemp: null, solarIrradiance: null, windSpeed: null, cloudCover: null });
-  }, [region, season]);
-
-  useEffect(() => {
-    const presets = DATE_RANGE_PRESETS[season] || DATE_RANGE_PRESETS.winter;
-    setDateRange(presets[0].value);
-  }, [season]);
+  }, [region, season, dateRange]);
 
   const comboKey = useMemo(
     () => wallLayers.map((l) => l.materialId).join('+') || 'rammed-earth',
@@ -129,14 +145,22 @@ export function SimulationProvider({ children }) {
         shape,
         region,
         season,
+        dateRange,
         openings,
         climateOverride: hasClimateOverride ? climateOverride : null,
         customMaterial,
       }),
-    [orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride, customMaterial]
+    [orientation, size, shape, region, season, dateRange, openings, climateOverride, hasClimateOverride, customMaterial]
   );
   const currentSnapshot = buildSnapshot(comboKey);
   const hasPendingChanges = lastRunSnapshot !== null && lastRunSnapshot !== currentSnapshot;
+  // The inputs that actually produced the result on screen — the Results
+  // page describes these, not whatever the user has edited since.
+  const resultInputs = useMemo(() => (lastRunSnapshot ? JSON.parse(lastRunSnapshot) : null), [lastRunSnapshot]);
+
+  // Bumped only when an explicit "Run Simulation" finishes (not the silent
+  // first load), so the app can open the Results page at the right moment.
+  const [completedRunCount, setCompletedRunCount] = useState(0);
 
   const fetchResultFor = useCallback(
     async (materialCombo) => {
@@ -147,13 +171,14 @@ export function SimulationProvider({ children }) {
         shape,
         region,
         season,
+        dateRange,
         openings,
         climateOverride: hasClimateOverride ? climateOverride : undefined,
         customMaterial: customMaterial || undefined,
       });
       setResult(data);
     },
-    [orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride, customMaterial]
+    [orientation, size, shape, region, season, dateRange, openings, climateOverride, hasClimateOverride, customMaterial]
   );
 
   const loadComparison = useCallback(async () => {
@@ -239,6 +264,7 @@ export function SimulationProvider({ children }) {
         shape,
         region,
         season,
+        dateRange,
         openings,
         climateOverride: hasClimateOverride ? climateOverride : undefined,
         customMaterial: customMaterial || undefined,
@@ -246,6 +272,7 @@ export function SimulationProvider({ children }) {
       setProgress(100);
       setResult(data);
       setLastRunSnapshot(buildSnapshot(comboKey));
+      setCompletedRunCount((n) => n + 1);
       fetchHistory(10).then(setHistory);
     } finally {
       clearInterval(tick);
@@ -254,7 +281,7 @@ export function SimulationProvider({ children }) {
         setProgress(0);
       }, 350);
     }
-  }, [comboKey, orientation, size, shape, region, season, openings, climateOverride, hasClimateOverride, customMaterial, buildSnapshot]);
+  }, [comboKey, orientation, size, shape, region, season, dateRange, openings, climateOverride, hasClimateOverride, customMaterial, buildSnapshot]);
 
   const value = {
     regions,
@@ -299,6 +326,8 @@ export function SimulationProvider({ children }) {
     progress,
     runFullSimulation,
     hasPendingChanges,
+    resultInputs,
+    completedRunCount,
 
     comparison,
     isComparing,

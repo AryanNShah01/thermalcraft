@@ -8,8 +8,9 @@ function toChartData(series) {
 }
 
 export default function AmbientConditions() {
-  const { climate, climateOverride, setClimateOverrideField, hasClimateOverride } = useSimulation();
+  const { climate, climateOverride, setClimateOverrideField, hasClimateOverride, dateRange } = useSimulation();
   if (!climate) return null;
+  const isLive = dateRange === 'live';
 
   const tempData = toChartData(climate.ambientTemp);
   const solarData = climate.solarFlux.hours.map((h, i) => ({
@@ -21,12 +22,14 @@ export default function AmbientConditions() {
     <div>
       <p className="text-[11px] text-slate-500 mb-3">
         {hasClimateOverride
-          ? 'Using your custom reading instead of live data.'
-          : "These are today's real conditions — tap a number if you know the actual on-site reading."}
+          ? 'Using your custom reading instead of the measured data.'
+          : isLive
+            ? "Today's 24-hour weather for the site (measured so far + forecast for the rest of the day). Tap a number if you have your own on-site reading."
+            : 'Averages from the real past week you picked. Tap a number if you have your own on-site reading.'}
       </p>
       <div className="grid grid-cols-2 gap-2 mb-3">
         <EditableReadoutField
-          label="Avg Temp"
+          label={isLive ? 'Avg Temp (today)' : 'Avg Temp (week)'}
           value={Number(climate.avgTemp.toFixed(1))}
           unit="°C"
           overrideValue={climateOverride.avgTemp}
@@ -59,7 +62,7 @@ export default function AmbientConditions() {
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <div className="text-[10px] text-slate-500 mb-1">Ambient Temp Forecast</div>
+          <div className="text-[10px] text-slate-500 mb-1">Outside temp over the day</div>
           <div className="h-16 bg-[#0d1224] rounded border border-panel-border">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={tempData} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
@@ -76,7 +79,7 @@ export default function AmbientConditions() {
           </div>
         </div>
         <div>
-          <div className="text-[10px] text-slate-500 mb-1">Solar Flux Forecast</div>
+          <div className="text-[10px] text-slate-500 mb-1">Sunlight over the day</div>
           <div className="h-16 bg-[#0d1224] rounded border border-panel-border">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={solarData} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>

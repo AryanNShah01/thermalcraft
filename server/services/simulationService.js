@@ -1,5 +1,4 @@
 import materials from '../mockData/materials.json' with { type: 'json' };
-import precomputedResults from '../mockData/simulationResults.json' with { type: 'json' };
 import { config } from '../config.js';
 import { requestAnsysSimulation } from './ansysClient.js';
 import { formatSimulationResult } from './resultAdapter.js';
@@ -78,7 +77,13 @@ export function computeCombinedFactor({ materialCombo, orientation, size, shape,
   const shapeFactor = { dome: 1.1, rectangular: 0.95, vault: 1.05 }[(shape || 'dome').toLowerCase()] ?? 1.0;
 
   const insulationScore = Math.min(1, resistanceSum / 4) * 0.6 + Math.min(1, massSum / 500000) * 0.4;
-  return { combinedFactor: insulationScore * orientationBoost * shapeFactor * sizeFactor, insulationScore };
+  return {
+    combinedFactor: insulationScore * orientationBoost * shapeFactor * sizeFactor,
+    insulationScore,
+    orientationBoost,
+    shapeFactor,
+    sizeFactor,
+  };
 }
 
 /** More doors/windows/ventilation level → higher share of heat lost through openings. */
@@ -227,33 +232,30 @@ function generateMockResult(comboKey, params, climate, mostEfficientCombo) {
  * Falls back to precomputed / mock dataset if service is unavailable or in 'mock' mode.
  */
 export async function getResult(params = {}) {
-  const comboKey = buildComboKey(params);
   const hasClimateOverride =
     params.climateOverride &&
     Object.values(params.climateOverride).some((v) => v !== null && v !== undefined && Number.isFinite(Number(v)));
 
-  // Live ANSYS Simulation Path
+  // Resolve the weather once, up front, and feed the SAME profile to
+  // whichever engine runs — so the outside temperature the user saw in the
+  // input panel is exactly what the simulation is solved against.
+  const baseClimate = await getClimateProfile(params.region, params.season, params.dateRange);
+  const climate = hasClimateOverride ? applyClimateOverride(baseClimate, params.climateOverride) : baseClimate;
+  const effectiveParams = { ...params, season: climate.season || params.season };
+  const comboKey = `${buildComboKey(effectiveParams)}_${params.dateRange || 'default'}`;
+
   if (config.simulationMode === 'ansys-live') {
     try {
-      const rawResult = await requestAnsysSimulation(params);
+      const rawResult = await requestAnsysSimulation(effectiveParams, climate);
       return formatSimulationResult(rawResult, 'ansys-live');
     } catch (err) {
-      console.warn(`[simulationService] Live ANSYS run failed: ${err.message}. Falling back to precomputed/mock result.`);
+      console.warn(`[simulationService] Live ANSYS run failed: ${err.message}. Falling back to the fast estimator.`);
     }
   }
 
-  // Precomputed cases don't know about a custom climate reading — skip them
-  // and go straight to the formulaic generator so the override actually
-  // shows up in the result.
-  if (!hasClimateOverride && precomputedResults[comboKey]) {
-    return formatSimulationResult(precomputedResults[comboKey], 'mock');
-  }
-
-  const liveClimate = await getClimateProfile(params.region, params.season);
-  const climate = hasClimateOverride ? applyClimateOverride(liveClimate, params.climateOverride) : liveClimate;
   const { findBestCombo } = await import('./optimizationService.js');
-  const best = await findBestCombo(params);
-  const mockGenerated = generateMockResult(comboKey, params, climate, best?.label);
+  const best = await findBestCombo(effectiveParams);
+  const mockGenerated = generateMockResult(comboKey, effectiveParams, climate, best?.label);
   return formatSimulationResult(mockGenerated, hasClimateOverride ? 'user-override' : 'mock');
 }
 
@@ -261,8 +263,8 @@ export function getMaterials() {
   return materials;
 }
 
-export async function getClimate(region, season) {
-  return getClimateProfile(region, season);
+export async function getClimate(region, season, dateRange) {
+  return getClimateProfile(region, season, dateRange);
 }
 
 export { generateMockResult };

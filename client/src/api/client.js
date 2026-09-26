@@ -20,13 +20,13 @@ export async function fetchRegions() {
 }
 
 /** @returns {Promise<import('./schema').ClimateProfile>} */
-export async function fetchClimate(region, season) {
-  const { data } = await http.get('/climate', { params: { region, season } });
+export async function fetchClimate(region, season, dateRange) {
+  const { data } = await http.get('/climate', { params: { region, season, dateRange } });
   return data;
 }
 
 /** @returns {Promise<import('./schema').SimulationResult>} */
-export async function fetchSimulationResult({ materialCombo, orientation, size, shape, region, season, openings, climateOverride, customMaterial }) {
+export async function fetchSimulationResult({ materialCombo, orientation, size, shape, region, season, dateRange, openings, climateOverride, customMaterial }) {
   const { data } = await http.get('/simulation-result', {
     params: {
       materialCombo,
@@ -35,6 +35,7 @@ export async function fetchSimulationResult({ materialCombo, orientation, size, 
       shape,
       region,
       season,
+      dateRange,
       openings: openings ? JSON.stringify(openings) : undefined,
       climateOverride: climateOverride ? JSON.stringify(climateOverride) : undefined,
       customMaterial: customMaterial ? JSON.stringify(customMaterial) : undefined,
@@ -44,7 +45,7 @@ export async function fetchSimulationResult({ materialCombo, orientation, size, 
 }
 
 /** @returns {Promise<import('./schema').SimulationResult>} */
-export async function runSimulation({ materialCombo, orientation, size, shape, region, season, openings, climateOverride, customMaterial }) {
+export async function runSimulation({ materialCombo, orientation, size, shape, region, season, dateRange, openings, climateOverride, customMaterial }) {
   const { data } = await http.post('/run-simulation', {
     materialCombo,
     orientation,
@@ -52,6 +53,7 @@ export async function runSimulation({ materialCombo, orientation, size, shape, r
     shape,
     region,
     season,
+    dateRange,
     openings,
     climateOverride,
     customMaterial,
@@ -64,6 +66,18 @@ export async function fetchComparison({ region, season, size, openings }) {
   const { data } = await http.get('/compare', {
     params: { region, season, size, openings: openings ? JSON.stringify(openings) : undefined },
   });
+  return data;
+}
+
+/** Physics explanation of a result: score formula, rated factors, suggestions. */
+export async function fetchAnalysis({ inputs, result }) {
+  const { data } = await http.post('/analysis', { inputs, result });
+  return data;
+}
+
+/** Plain-language AI summary (Gemini, with a rule-based fallback server-side). */
+export async function fetchSummary({ inputs, result }) {
+  const { data } = await http.post('/summary', { inputs, result });
   return data;
 }
 

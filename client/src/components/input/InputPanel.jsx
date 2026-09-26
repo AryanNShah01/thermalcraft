@@ -19,6 +19,7 @@ export default function InputPanel() {
     isRunning,
     region,
     season,
+    dateRange,
     shape,
     size,
     orientation,
@@ -49,7 +50,7 @@ export default function InputPanel() {
         step={1}
         Icon={IconCalendar}
         title="Where & When"
-        summary={`${REGION_LABELS[region] || region} · ${season === 'winter' ? 'Winter' : 'Summer'}`}
+        summary={`${REGION_LABELS[region] || region} · ${dateRange === 'live' ? 'Live today' : season === 'winter' ? 'Winter past week' : 'Summer past week'}`}
         isOpen={openStep === 'location'}
         onToggle={() => toggle('location')}
       >
@@ -59,8 +60,8 @@ export default function InputPanel() {
       <StepAccordion
         step={2}
         Icon={IconCloudSun}
-        title="Today's Weather"
-        summary={hasClimateOverride ? 'Custom reading in use' : 'Live data loaded'}
+        title="Weather Details"
+        summary={hasClimateOverride ? 'Custom reading in use' : dateRange === 'live' ? "Today's measured weather" : 'Past-week averages'}
         badge={hasClimateOverride && (
           <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-accent-teal/15 text-accent-teal">custom</span>
         )}

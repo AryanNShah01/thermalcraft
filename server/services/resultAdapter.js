@@ -57,9 +57,9 @@ export function formatSimulationResult(raw, source = 'ansys-live') {
       wallW: Number(raw.heatFlow?.wallW || 0),
       openingsW: Number(raw.heatFlow?.openingsW || 0),
     },
-    efficiencyScore: Number(raw.efficiencyScore || 80),
+    efficiencyScore: Number(raw.efficiencyScore ?? 0),
     mostEfficientCombo: String(raw.mostEfficientCombo || 'PCM + Multi-material'),
-    energySavedPercent: Number(raw.energySavedPercent || 70),
+    energySavedPercent: Number(raw.energySavedPercent ?? 0),
     ...(verticalProfile?.length ? { verticalProfile } : {}),
     // Raw solver diagnostics (execution time, energy-balance audit, etc.) —
     // only present when this result actually came from a live ANSYS MAPDL

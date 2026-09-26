@@ -1,6 +1,11 @@
-import express from 'express';
-import cors from 'cors';
-import apiRouter from './routes/api.js';
+import { existsSync } from 'node:fs';
+
+// Must run before the route modules are evaluated so services see the keys.
+if (existsSync('.env')) process.loadEnvFile('.env');
+
+const { default: express } = await import('express');
+const { default: cors } = await import('cors');
+const { default: apiRouter } = await import('./routes/api.js');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
