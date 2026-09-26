@@ -114,6 +114,16 @@ REGION_ELEVATION_M = {
     "kaza": 3650.0,
 }
 LAPSE_RATE_C_PER_1000M = 6.5
+LEH_ANNUAL_MEAN_AIR_C = 5.5
+
+# Effective U-value (heat loss per m² of envelope per °C) of an "unimproved"
+# shelter, measured with this same engine: medium box, plain 25 cm concrete /
+# stone wall (k = 1.7 W/mK), no insulation, 1 door + 2 windows, medium
+# airflow, south-facing, Leh Jan 1-7 2026 weather. Re-measure and update this
+# whenever the physics engine's heat balance changes (geometry, boundary
+# conditions, window/door area, etc.) — it is not a universal constant.
+# Varies with wind, sun and orientation, which is why scores are clamped at 0.
+U_REFERENCE_W_M2K = 1.179
 
 
 def _climate_for(region: str, season: str) -> Dict[str, Any]:
@@ -132,6 +142,78 @@ def _climate_for(region: str, season: str) -> Dict[str, Any]:
     }
 
 
+def _resolve_climate(req: SimulationRequest) -> Dict[str, Any]:
+    """Real weather sent by the backend when available, else the built-in table."""
+    base = _climate_for((req.region or "ladakh").lower(), (req.season or "winter").lower())
+    ambient = req.ambient_hourly_c if req.ambient_hourly_c and len(req.ambient_hourly_c) == 24 else None
+    solar = req.solar_hourly_w_m2 if req.solar_hourly_w_m2 and len(req.solar_hourly_w_m2) == 24 else None
+    if ambient is None and solar is None:
+        return base
+    hours = list(range(24))
+    return {
+        **base,
+        "avg_temp": sum(ambient) / 24.0 if ambient else base["avg_temp"],
+        "ambient_hours": hours,
+        "ambient_values": [float(v) for v in ambient] if ambient else base["ambient_values"],
+        "peak_solar": max(solar) if solar else base["peak_solar"],
+        "solar_hours": hours,
+        "solar_values_w_m2": [float(v) for v in solar] if solar else base["solar_values_w_m2"],
+    }
+
+
+DEFAULT_LATITUDE = 34.16  # Leh
+DEFAULT_DAY_OF_YEAR = {"winter": 15, "summer": 196}
+# Clock (IST, 82.5°E meridian) runs ~20 min ahead of local solar time at ~77.6°E.
+SOLAR_TIME_OFFSET_H = -0.33
+WINDOW_AREA_M2 = 0.81  # one 0.9 × 0.9 m window
+DOOR_AREA_M2 = 1.8     # one 0.9 × 2.0 m door
+
+
+def _erbs_diffuse_fraction(kt: float) -> float:
+    """Diffuse share of global horizontal irradiance (Erbs et al., 1982)."""
+    if kt <= 0.22:
+        return 1.0 - 0.09 * kt
+    if kt <= 0.80:
+        return 0.9511 - 0.1604 * kt + 4.388 * kt ** 2 - 16.638 * kt ** 3 + 12.336 * kt ** 4
+    return 0.165
+
+
+def vertical_irradiance_by_compass(ghi_hourly: List[float], latitude_deg: float, day_of_year: int) -> Dict[float, float]:
+    """24h-mean irradiance [W/m²] on a vertical surface facing each compass heading.
+
+    Each hour's measured horizontal irradiance is split into direct and diffuse
+    parts (Erbs), then projected onto the wall with the real sun position for
+    the site's latitude and date (isotropic sky + ground reflection). This is
+    what makes a south-facing window catch the low winter sun.
+    """
+    phi = math.radians(latitude_deg)
+    decl = math.radians(23.45 * math.sin(math.radians(360.0 * (284 + day_of_year) / 365.0)))
+    e0 = 1367.0 * (1.0 + 0.033 * math.cos(math.radians(360.0 * day_of_year / 365.0)))
+    albedo = 0.3 if day_of_year < 80 or day_of_year > 300 else 0.2  # winter frost/snow patches
+    headings = [float(h) for h in range(0, 360, 45)]
+    totals = {h: 0.0 for h in headings}
+
+    for hour, ghi in enumerate(ghi_hourly):
+        if ghi <= 0:
+            continue
+        # Open-Meteo hourly radiation is the mean over the preceding hour.
+        omega = math.radians(15.0 * (hour - 0.5 + SOLAR_TIME_OFFSET_H - 12.0))
+        s_east = -math.cos(decl) * math.sin(omega)
+        s_north = math.cos(phi) * math.sin(decl) - math.sin(phi) * math.cos(decl) * math.cos(omega)
+        s_up = math.sin(phi) * math.sin(decl) + math.cos(phi) * math.cos(decl) * math.cos(omega)
+        if s_up <= 0.02:
+            dhi, dni = ghi, 0.0
+        else:
+            kt = min(1.0, ghi / (e0 * s_up))
+            dhi = ghi * _erbs_diffuse_fraction(kt)
+            dni = (ghi - dhi) / s_up
+        for h in headings:
+            cos_inc = math.sin(math.radians(h)) * s_east + math.cos(math.radians(h)) * s_north
+            totals[h] += dni * max(0.0, cos_inc) + 0.5 * dhi + 0.5 * albedo * ghi
+
+    return {h: round(v / 24.0, 2) for h, v in totals.items()}
+
+
 def build_combo_key(req: SimulationRequest) -> str:
     combo = (req.materialCombo or "rammed-earth").lower()
     o = (req.orientation or "south").lower()
@@ -143,97 +225,115 @@ def build_combo_key(req: SimulationRequest) -> str:
 def map_request_to_physics_input(req: SimulationRequest) -> SimulationInput:
     """Translates high-level UI simulation parameters into rigorous FEA inputs."""
     # 1. Climate Setup
-    base_climate = _climate_for((req.region or "ladakh").lower(), (req.season or "winter").lower())
+    base_climate = _resolve_climate(req)
 
     amb_temp = req.ambient_temp_c if req.ambient_temp_c is not None else base_climate["avg_temp"]
-    peak_solar = req.solar_irradiance_peak_w_m2 if req.solar_irradiance_peak_w_m2 is not None else base_climate["peak_solar"]
+    # The solve is steady-state against the 24h MEAN ambient, so the solar
+    # load must be the 24h MEAN irradiance too. Feeding the noon peak here
+    # applies midday sun around the clock (sol-air on the roof alone was
+    # ~+50°C on a calm day) and grossly overheats the interior.
+    mean_solar = sum(base_climate["solar_values_w_m2"]) / 24.0
+    peak_solar = req.solar_irradiance_peak_w_m2 if req.solar_irradiance_peak_w_m2 is not None else mean_solar
     wind_spd = req.wind_speed_m_s if req.wind_speed_m_s is not None else base_climate["wind_speed"]
+    diurnal_swing = max(base_climate["ambient_values"]) - min(base_climate["ambient_values"])
+    season = (req.season or "winter").lower()
+    wall_irradiance = vertical_irradiance_by_compass(
+        base_climate["solar_values_w_m2"],
+        req.latitude if req.latitude is not None else DEFAULT_LATITUDE,
+        req.day_of_year or DEFAULT_DAY_OF_YEAR.get(season, 15),
+    )
 
     climate_input = ClimateInput(
         ambient_temp_c=amb_temp,
         solar_irradiance_peak_w_m2=peak_solar,
         wind_speed_m_s=wind_spd,
-        diurnal_swing_c=12.0,
+        diurnal_swing_c=max(1.0, diurnal_swing),
         zone_name=req.region or "Ladakh",
+        vertical_irradiance_by_compass=wall_irradiance,
     )
 
-    # 2. Geometry Setup
-    size_str = (req.size or "medium").lower()
-    if size_str == "small":
-        geom = ShelterGeometry(length_m=3.0, width_m=2.5, height_m=2.5, wall_thickness_m=0.25, roof_thickness_m=0.15)
-    elif size_str == "large":
-        geom = ShelterGeometry(length_m=5.0, width_m=4.0, height_m=3.0, wall_thickness_m=0.30, roof_thickness_m=0.20)
-    else:  # medium
-        geom = ShelterGeometry(length_m=4.0, width_m=3.0, height_m=2.8, wall_thickness_m=0.25, roof_thickness_m=0.15)
-
-    # 3. Orientation & Site
-    azimuth_map = {"north": 0.0, "east": 90.0, "south": 180.0, "west": 270.0}
-    azimuth = azimuth_map.get((req.orientation or "south").lower(), 180.0)
-    site_input = SiteInput(ground_temp_c=amb_temp + 5.0, orientation_azimuth_deg=azimuth)
-
-    # 4. Materials & Assembly
+    # 2. Wall assembly: every chosen layer, in series, at its real thickness.
     combo_str = (req.materialCombo or "rammed-earth").lower()
-    tokens = [t.strip() for t in combo_str.split("+") if t.strip()]
+    tokens = [t.strip() for t in combo_str.split("+") if t.strip()] or ["rammed-earth"]
+    layers = []
+    for tok in tokens:
+        if tok == "custom" and req.custom_conductivity_w_m_k is not None:
+            layers.append({
+                "conductivity": req.custom_conductivity_w_m_k,
+                "density": req.custom_density_kg_m3 or 1200.0,
+                "specific_heat": req.custom_specific_heat_j_kg_k or 1000.0,
+                "thickness_m": req.custom_thickness_m or 0.25,
+            })
+        elif tok in MATERIAL_DB:
+            layers.append(MATERIAL_DB[tok])
+    if not layers:
+        layers = [MATERIAL_DB["rammed-earth"]]
 
-    has_pcm = "pcm" in tokens
-    # A 'custom' layer always wins the primary-wall-material slot, regardless
-    # of where it appears in the combo string — otherwise e.g.
-    # "rammed-earth+custom" would silently solve as plain rammed earth,
-    # ignoring the user-typed properties entirely.
-    non_pcm_tokens = [t for t in tokens if t != "pcm"]
-    if "custom" in non_pcm_tokens:
-        primary_mat_id = "custom"
-    elif non_pcm_tokens:
-        primary_mat_id = non_pcm_tokens[0]
-    else:
-        primary_mat_id = "rammed-earth"
+    wall_r = sum(l["thickness_m"] / l["conductivity"] for l in layers)
+    wall_t = sum(l["thickness_m"] for l in layers)
 
-    if primary_mat_id == "custom" and req.custom_conductivity_w_m_k is not None:
-        # User-typed material — not in MATERIAL_DB, use the raw properties
-        # sent alongside the 'custom' token instead of a lookup.
-        primary_props = {
-            "conductivity": req.custom_conductivity_w_m_k,
-            "density": req.custom_density_kg_m3 or 1200.0,
-            "specific_heat": req.custom_specific_heat_j_kg_k or 1000.0,
-            "thickness_m": req.custom_thickness_m or 0.25,
-        }
-    else:
-        primary_props = MATERIAL_DB.get(primary_mat_id, MATERIAL_DB["rammed-earth"])
+    # 3. Geometry (outer box per size). The meshed wall is kept between 15 cm
+    # (so the tetra mesh stays well-shaped) and a cap that leaves a room
+    # inside; conductivity is scaled so the wall's R-value is always exact.
+    dims = {"small": (3.0, 2.5, 2.5), "large": (5.0, 4.0, 3.0)}.get((req.size or "medium").lower(), (4.0, 3.0, 2.8))
+    length, width, height = dims
+    modelled_wall_t = max(0.15, min(wall_t, min(length, width) / 2.0 - 0.5))
 
     wall_mat = MaterialLayer(
-        name=primary_mat_id.replace("-", " ").title(),
-        conductivity_w_m_k=primary_props["conductivity"],
-        density_kg_m3=primary_props["density"],
-        specific_heat_j_kg_k=primary_props["specific_heat"],
-        thickness_m=primary_props["thickness_m"],
+        name=" + ".join(t.replace("-", " ").title() for t in tokens),
+        conductivity_w_m_k=modelled_wall_t / wall_r,
+        density_kg_m3=sum(l["density"] * l["thickness_m"] for l in layers) / wall_t,
+        specific_heat_j_kg_k=sum(l["specific_heat"] * l["thickness_m"] for l in layers) / wall_t,
+        thickness_m=modelled_wall_t,
     )
 
-    insulation_mat = None
-    ins_thickness_wall = 0.0
-    ins_thickness_roof = 0.0
-
+    # Roof: 15 cm RCC slab, plus 8 cm of the chosen insulation if the wall
+    # stack includes an insulating layer (the roof isn't separately editable yet).
+    roof_insulation = None
     if "pu-foam" in tokens or "insulated-composite" in tokens:
-        ins_props = MATERIAL_DB["pu-foam"] if "pu-foam" in tokens else MATERIAL_DB["insulated-composite"]
-        insulation_mat = MaterialLayer(
-            name="Insulation Layer",
-            conductivity_w_m_k=ins_props["conductivity"],
-            density_kg_m3=ins_props["density"],
-            specific_heat_j_kg_k=ins_props["specific_heat"],
+        ins = MATERIAL_DB["pu-foam"] if "pu-foam" in tokens else MATERIAL_DB["insulated-composite"]
+        roof_insulation = MaterialLayer(
+            name="Roof Insulation",
+            conductivity_w_m_k=ins["conductivity"],
+            density_kg_m3=ins["density"],
+            specific_heat_j_kg_k=ins["specific_heat"],
             thickness_m=0.08,
         )
-        ins_thickness_wall = 0.08
-        ins_thickness_roof = 0.08
+    roof_t = 0.15 + (0.08 if roof_insulation else 0.0)
+    geom = ShelterGeometry(
+        length_m=length, width_m=width, height_m=height,
+        wall_thickness_m=modelled_wall_t, roof_thickness_m=roof_t, floor_thickness_m=0.20,
+    )
+
+    # 4. Orientation & Site (altitude sets air density for ventilation losses)
+    azimuth_map = {"north": 0.0, "east": 90.0, "south": 180.0, "west": 270.0}
+    azimuth = azimuth_map.get((req.orientation or "south").lower(), 180.0)
+    region_key = (req.region or "ladakh").lower()
+    elevation = REGION_ELEVATION_M.get(region_key, REGION_ELEVATION_M["ladakh"])
+    # Ground a couple of metres down sits near the site's annual-mean air
+    # temperature year-round (Leh ≈ 5.5°C), lapse-rate adjusted for altitude.
+    ground_temp = LEH_ANNUAL_MEAN_AIR_C - (elevation - REGION_ELEVATION_M["ladakh"]) / 1000.0 * LAPSE_RATE_C_PER_1000M
+    site_input = SiteInput(
+        ground_temp_c=ground_temp,
+        orientation_azimuth_deg=azimuth,
+        elevation_m=elevation,
+    )
 
     materials_input = EnvelopeAssembly(
         wall_material=wall_mat,
-        roof_material=MaterialLayer("RCC Roof Slab", conductivity_w_m_k=1.1, density_kg_m3=2300.0, specific_heat_j_kg_k=1000.0),
-        insulation_material=insulation_mat,
-        insulation_thickness_wall_m=ins_thickness_wall,
-        insulation_thickness_roof_m=ins_thickness_roof,
-        has_pcm=has_pcm,
+        roof_material=MaterialLayer("RCC Roof Slab", conductivity_w_m_k=1.1, density_kg_m3=2300.0, specific_heat_j_kg_k=1000.0, thickness_m=0.15),
+        # Wall insulation is already inside the equivalent wall layer above;
+        # this entry only feeds the roof.
+        insulation_material=roof_insulation,
+        insulation_thickness_wall_m=0.0,
+        insulation_thickness_roof_m=0.08 if roof_insulation else 0.0,
+        has_pcm="pcm" in tokens,
         pcm_melt_temp_c=25.0,
         pcm_latent_heat_j_kg=210000.0,
-        pcm_thickness_m=0.03 if has_pcm else 0.0,
+        pcm_thickness_m=MATERIAL_DB["pcm"]["thickness_m"] if "pcm" in tokens else 0.0,
+        # Windows and door sit in the front wall, i.e. facing the chosen orientation.
+        glazing_area_m2=max(0, req.windows if req.windows is not None else 2) * WINDOW_AREA_M2,
+        door_area_m2=max(0, req.doors if req.doors is not None else 1) * DOOR_AREA_M2,
     )
 
     # 5. Internal Loads & Ventilation
@@ -274,7 +374,7 @@ def execute_ansys_simulation(req: SimulationRequest) -> SimulationResponse:
         raise RuntimeError(f"ANSYS solver failed with status {result.status}: {result.error_message}")
 
     # Build Climate 24h diurnal curve
-    base_climate = _climate_for((req.region or "ladakh").lower(), (req.season or "winter").lower())
+    base_climate = _resolve_climate(req)
     amb_hours = base_climate["ambient_hours"]
     amb_values = base_climate["ambient_values"]
 
@@ -297,26 +397,36 @@ def execute_ansys_simulation(req: SimulationRequest) -> SimulationResponse:
 
     # Solar energy profile
     solar_flux_w_m2 = base_climate["solar_values_w_m2"]
-    total_solar_kwh = round(sum(solar_flux_w_m2) * 1.0 / 1000.0 * (sim_input.shelter.length_m * sim_input.shelter.width_m * 0.05), 1)
-    if total_solar_kwh <= 0.0:
-        total_solar_kwh = 46.8
+    flux_sum = sum(solar_flux_w_m2)
+    total_solar_kwh = round(flux_sum / 1000.0 * (sim_input.shelter.length_m * sim_input.shelter.width_m * 0.05), 1)
+    # Hourly bars are the total split by each hour's share of the day's
+    # irradiance, so they always add up to the reported total.
+    solar_values_kwh = [round(total_solar_kwh * f / flux_sum, 2) if flux_sum > 0 else 0.0 for f in solar_flux_w_m2]
 
-    solar_values_kwh = [round((f / 1000.0) * (total_solar_kwh / 46.8), 2) for f in solar_flux_w_m2]
+    # Where the room's heat goes, straight from the solved room-air balance:
+    # into the ceiling, into walls + floor, and out through the windows/door
+    # (glass conduction + air exchange). Together these equal the heat the
+    # room receives: people + equipment + sun through the glass.
+    flows = result.room_heat_flows_w
+    roof_w = round(flows["roof"], 1)
+    wall_w = round(flows["walls"] + flows["floor"], 1)
+    openings_w = round(flows["windows_doors"] + flows["ventilation"], 1)
 
-    # Surface heat rates in Watts from ANSYS
-    roof_w = abs(round(result.surfaces.get("Roof (Solar + Air)", result.surfaces.get("Roof", None)).heat_rate_watts, 1)) if "Roof (Solar + Air)" in result.surfaces else 15.0
-    wall_w_total = sum(
-        abs(s.heat_rate_watts) for name, s in result.surfaces.items() if "Wall" in name
-    )
-    wall_w = round(wall_w_total, 1) if wall_w_total > 0 else 25.0
-    openings_w = round(abs(result.derived_physics.ventilation_heat_removal_w_per_k * (mean_in - mean_amb)), 1)
-    if openings_w <= 0.0:
-        openings_w = 8.0
-
-    # Efficiency score and energy savings relative to baseline shelter
+    # Efficiency = how little heat the envelope loses PER DEGREE of inside/outside
+    # difference. Total watts alone can't be the metric: in a steady-state solve
+    # heat out always equals heat in (occupants + equipment + sun), so better
+    # insulation shows up as a warmer interior, not fewer watts.
     total_loss_w = roof_w + wall_w + openings_w
-    efficiency_score = int(min(98, max(45, 100 - (total_loss_w / 1200.0) * 45)))
-    energy_saved_pct = int(min(94, max(20, 100 - (total_loss_w / 1000.0) * 40)))
+    delta_t = max(0.5, mean_in - mean_amb)
+    heat_loss_coeff_w_k = total_loss_w / delta_t
+    shelter = sim_input.shelter
+    envelope_area_m2 = 2.0 * (shelter.length_m + shelter.width_m) * shelter.height_m + shelter.length_m * shelter.width_m
+    u_eff = heat_loss_coeff_w_k / envelope_area_m2
+    saving = 1.0 - u_eff / U_REFERENCE_W_M2K
+    efficiency_score = int(round(min(99.0, max(0.0, saving * 100.0))))
+    # For a fixed temperature difference, heating demand scales with the heat
+    # loss coefficient, so the energy saving vs the reference is the same ratio.
+    energy_saved_pct = efficiency_score
 
     # Vertical temperature profile (real per-height FEA nodal averages), used
     # by the frontend to drive a physically-derived heatmap gradient instead
@@ -336,6 +446,17 @@ def execute_ansys_simulation(req: SimulationRequest) -> SimulationResponse:
         "envelope_effective_r_m2_k_w": round(result.derived_physics.envelope_effective_r_m2_k_w, 3),
         "energy_balance_residual_pct": round(result.energy_balance.balance_error_pct, 2),
         "energy_balance_conserved": result.energy_balance.is_conserved,
+        "room_heat_flows_w": flows,
+        "internal_gains_w": round(sim_input.internal_loads.total_heat_watts, 1),
+        "solar_through_glass_w": round(flows["solar_through_glass"], 1),
+        "front_wall_irradiance_w_m2": round(
+            result.derived_physics.glazing_solar_gain_w / max(1e-6, sim_input.materials.glazing_shgc * sim_input.materials.glazing_area_m2), 1
+        ) if sim_input.materials.glazing_area_m2 > 0 else None,
+        "heat_loss_coefficient_w_k": round(heat_loss_coeff_w_k, 2),
+        "envelope_area_m2": round(envelope_area_m2, 1),
+        "u_effective_w_m2k": round(u_eff, 3),
+        "u_reference_w_m2k": U_REFERENCE_W_M2K,
+        "delta_t_c": round(delta_t, 2),
     }
 
     return SimulationResponse(

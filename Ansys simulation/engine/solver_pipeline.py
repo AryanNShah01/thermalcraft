@@ -29,7 +29,11 @@ class SolverPipeline:
         mapdl.esize(settings.mesh_size_m)
         mapdl.mshape(1, "3D")  # Tetrahedral elements
         mapdl.mshkey(0)        # Free meshing
+        # Only the solid envelope is meshed — the room air is a lumped,
+        # well-mixed node coupled by film convection, not a conducting solid.
+        mapdl.cmsel("S", "SOLID_ENVELOPE")
         mapdl.vmesh("ALL")
+        mapdl.allsel()
 
     @classmethod
     def solve(

@@ -27,7 +27,7 @@ Coordinates:
 """
 
 import time
-from typing import Optional
+from typing import Dict, Optional
 from ansys.mapdl.core import Mapdl
 from .schemas import (
     SimulationInput,
@@ -40,7 +40,8 @@ from .physics_preprocessor import PhysicsPreprocessor
 from .ansys_session import AnsysSessionManager
 from .geometry_engine import GeometryEngine
 from .material_manager import MaterialManager
-from .boundary_conditions import BoundaryConditionsManager
+from .boundary_conditions import BoundaryConditionsManager, boundary_planes, interior_planes
+from .surface_integration import SurfaceIntegrator
 from .solver_pipeline import SolverPipeline
 from .result_extractor import ResultExtractor
 
@@ -84,43 +85,78 @@ class SimulationEngine:
                 loglevel=sim_input.settings.log_level
             ) as mapdl:
 
+                geom = sim_input.shelter
+
                 # Geometry Construction (SOLID87 7-Block Conformal Geometry)
-                GeometryEngine.build_shelter_geometry(mapdl, sim_input.shelter)
+                GeometryEngine.build_shelter_geometry(mapdl, geom)
 
-                # Thermal Material Attribution
-                MaterialManager.apply_materials(mapdl, sim_input.materials, derived)
+                # Thermal Material Attribution (walls / roof / floor)
+                MaterialManager.apply_materials(mapdl, sim_input.materials, derived, geom)
 
-                # Finite Element Meshing (SOLID87)
+                # Finite Element Meshing (solid envelope only)
                 SolverPipeline.setup_elements_and_mesh(mapdl, sim_input.settings)
 
-                # Thermal Boundary Conditions (Robin convection, Sol-Air, Internal Load, Ground)
-                BoundaryConditionsManager.apply_steady_state_bcs(mapdl, sim_input.shelter, derived)
+                # Exterior sol-air convection + ground
+                BoundaryConditionsManager.apply_steady_state_bcs(mapdl, geom, derived)
 
-                # FEA Solution Execution
-                solver_status = SolverPipeline.solve(mapdl, sim_input.settings)
-                if solver_status != SolverStatus.SUCCESS:
-                    return SimulationResult(
-                        status=solver_status,
-                        execution_time_seconds=time.perf_counter() - t_start,
-                        min_envelope_temp_c=0.0,
-                        max_envelope_temp_c=0.0,
-                        mean_indoor_temp_c=0.0,
-                        derived_physics=derived,
-                        surfaces={},
-                        energy_balance=EnergyBalanceResult(0, 0, 0, 0, 0, 0, False),
-                        error_message="ANSYS solver failed to converge."
-                    )
+                # Room air: a single well-mixed node. Its steady-state balance is
+                #   gains (people + equipment + sun through glass)
+                #     = conduction into inner surfaces + (C_vent + UA_openings)·(T_air − T_amb)
+                # Conduction is linear, so the residual is linear in T_air: two
+                # trial solves give the exact root, a third produces the final field.
+                h_in = derived.h_indoor_w_m2_k
+                c_vent = derived.ventilation_heat_removal_w_per_k
+                ua_open = derived.opening_conductance_w_per_k
+                q_int = sim_input.internal_loads.total_heat_watts
+                q_sun_glass = derived.glazing_solar_gain_w
+                t_amb = sim_input.climate.ambient_temp_c
+                integrator = SurfaceIntegrator(mapdl, boundary_planes(geom))
+                inner_names = list(interior_planes(geom))
+
+                def solve_room_at(t_air: float) -> Dict[str, float]:
+                    """Solves the envelope for a given room air temperature and returns
+                    the exact heat flowing from the room into each inner surface [W]."""
+                    mapdl.prep7()
+                    BoundaryConditionsManager.apply_room_air_film(mapdl, geom, h_in, t_air)
+                    if SolverPipeline.solve(mapdl, sim_input.settings) != SolverStatus.SUCCESS:
+                        raise RuntimeError("ANSYS solver failed to converge.")
+                    mapdl.post1()
+                    mapdl.set("LAST")
+                    temps = integrator.point_temperatures(mapdl)
+                    # heat_out is heat leaving the solid; into the solid from the room is its negative.
+                    return {n: -integrator.heat_out(n, temps, h_in, t_air) for n in inner_names}
+
+                def balance(t_air: float, per_plane: Dict[str, float]) -> float:
+                    return q_int + q_sun_glass - sum(per_plane.values()) - (c_vent + ua_open) * (t_air - t_amb)
+
+                t1, t2 = t_amb + 5.0, t_amb + 25.0
+                f1 = balance(t1, solve_room_at(t1))
+                f2 = balance(t2, solve_room_at(t2))
+                t_air = t1 - f1 * (t2 - t1) / (f2 - f1)
+                per_plane = solve_room_at(t_air)
+                room_flows = {
+                    "roof": round(per_plane["ceiling"], 2),
+                    "walls": round(sum(v for k, v in per_plane.items() if k.startswith("wall_")), 2),
+                    "floor": round(per_plane["floor"], 2),
+                    "windows_doors": round(ua_open * (t_air - t_amb), 2),
+                    "ventilation": round(c_vent * (t_air - t_amb), 2),
+                    "solar_through_glass": round(q_sun_glass, 2),
+                }
+                closure = balance(t_air, per_plane)
+                if abs(closure) > 0.02 * max(q_int, 1.0):
+                    warnings.append(f"Room air balance closed to within {closure:.1f} W.")
 
                 # Result Extraction & Energy Balance Auditing
-                min_t, max_t, indoor_t, surfaces, energy_bal, spatial_3d = (
-                    ResultExtractor.extract_steady_state_results(
-                        mapdl=mapdl,
-                        geom=sim_input.shelter,
-                        loads=sim_input.internal_loads,
-                        derived=derived,
-                        vtk_output_path=vtk_output_path
-                    )
+                min_t, max_t, surfaces, energy_bal, spatial_3d = ResultExtractor.extract_steady_state_results(
+                    mapdl=mapdl,
+                    geom=geom,
+                    derived=derived,
+                    integrator=integrator,
+                    room_heat_flows_w=room_flows,
+                    internal_gains_w=q_int,
+                    vtk_output_path=vtk_output_path,
                 )
+                indoor_t = t_air
 
                 if not energy_bal.is_conserved:
                     warnings.append(
@@ -139,7 +175,8 @@ class SimulationEngine:
                     surfaces=surfaces,
                     energy_balance=energy_bal,
                     spatial_3d=spatial_3d,
-                    warnings=warnings
+                    warnings=warnings,
+                    room_heat_flows_w=room_flows,
                 )
 
         except Exception as e:

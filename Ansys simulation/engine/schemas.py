@@ -46,6 +46,10 @@ class ClimateInput:
     relative_humidity_pct: float = 40.0  # Ambient relative humidity [%]
     diurnal_swing_c: float = 12.0        # Day/night temperature amplitude [°C]
     zone_name: str = "custom"            # Indian climate zone identifier
+    # Optional 24h-mean irradiance on a vertical surface facing each compass
+    # heading {0, 45, ..., 315}: W/m², from real solar geometry. When absent
+    # the preprocessor falls back to fixed fractions of the horizontal value.
+    vertical_irradiance_by_compass: Optional[Dict[float, float]] = None
 
     def validate(self) -> List[str]:
         errors = []
@@ -144,6 +148,12 @@ class EnvelopeAssembly:
     pcm_melt_temp_c: float = 25.0            # PCM melting temperature [°C]
     pcm_latent_heat_j_kg: float = 210000.0   # PCM latent heat of fusion [J/kg]
     pcm_thickness_m: float = 0.02            # PCM layer thickness [m]
+    # Openings in the front (orientation-facing) wall
+    glazing_area_m2: float = 0.0             # Total window glass area [m²]
+    glazing_u_w_m2k: float = 5.8             # Window U-value (single glazing ≈ 5.8, double ≈ 2.8)
+    glazing_shgc: float = 0.75               # Solar heat gain coefficient of the glazing
+    door_area_m2: float = 0.0                # Total door area [m²]
+    door_u_w_m2k: float = 3.0                # Solid timber door U-value
 
     def validate(self) -> List[str]:
         errors = []
@@ -257,16 +267,25 @@ class DerivedPhysicsParameters:
     h_outdoor_w_m2_k: float              # External Robin convection film coefficient [W/m²·K]
     h_indoor_w_m2_k: float               # Internal natural convection film coefficient [W/m²·K]
     sol_air_roof_c: float                # Sol-Air boundary temperature for roof [°C]
-    sol_air_south_c: float               # Sol-Air boundary temperature for south wall [°C]
-    sol_air_west_c: float                # Sol-Air boundary temperature for west wall [°C]
-    sol_air_north_c: float               # Sol-Air boundary temperature for north wall [°C]
-    sol_air_east_c: float                # Sol-Air boundary temperature for east wall [°C]
+    # Wall faces of the mesh box, named by position (front = Y=0, back = Y=ly,
+    # left = X=0, right = X=lx). Which compass direction each one faces — and
+    # therefore how much sun it gets — follows site.orientation_azimuth_deg.
+    sol_air_front_c: float
+    sol_air_back_c: float
+    sol_air_left_c: float
+    sol_air_right_c: float
+    face_compass_deg: Dict[str, float]   # {"front": 180.0, ...} compass direction each face points
     ground_boundary_temp_c: float        # Foundation slab boundary temperature [°C]
     room_air_volume_m3: float            # Internal usable air volume [m³]
-    volumetric_heat_gen_w_m3: float      # Core volumetric heat generation [W/m³]
-    envelope_effective_k_w_m_k: float    # Combined equivalent envelope conductivity [W/(m·K)]
-    envelope_effective_r_m2_k_w: float   # Combined thermal resistance R [m²·K/W]
+    volumetric_heat_gen_w_m3: float      # Internal gain per room volume [W/m³] (informational)
+    envelope_effective_k_w_m_k: float    # Wall equivalent conductivity over the modelled thickness [W/(m·K)]
+    envelope_effective_r_m2_k_w: float   # Wall layer thermal resistance R [m²·K/W]
+    roof_effective_k_w_m_k: float        # Roof equivalent conductivity [W/(m·K)]
+    roof_effective_r_m2_k_w: float       # Roof layer thermal resistance [m²·K/W]
+    floor_k_w_m_k: float                 # Floor slab conductivity [W/(m·K)]
     ventilation_heat_removal_w_per_k: float # Convective heat removal capacity [W/K]
+    opening_conductance_w_per_k: float = 0.0 # Windows + doors U·A [W/K]
+    glazing_solar_gain_w: float = 0.0    # 24h-mean sun through the windows into the room [W]
 
 
 # =============================================================================
@@ -333,11 +352,14 @@ class SimulationResult:
     execution_time_seconds: float
     min_envelope_temp_c: float           # Minimum envelope temperature [°C]
     max_envelope_temp_c: float           # Maximum envelope temperature [°C]
-    mean_indoor_temp_c: float            # Average indoor core temperature [°C]
+    mean_indoor_temp_c: float            # Well-mixed indoor air temperature [°C]
     derived_physics: DerivedPhysicsParameters
     surfaces: Dict[str, SurfaceHeatRate]
     energy_balance: EnergyBalanceResult
     spatial_3d: Optional[SpatialField3D] = None
+    # Where the room's heat goes, in W: {"roof", "walls", "floor", "ventilation"}.
+    # At the solved air temperature these sum to the internal gains.
+    room_heat_flows_w: Dict[str, float] = field(default_factory=dict)
     transient: Optional[TransientHistory] = None
     warnings: List[str] = field(default_factory=list)
     error_message: Optional[str] = None

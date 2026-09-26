@@ -24,6 +24,20 @@ class SimulationRequest(BaseModel):
     occupant_count: Optional[int] = None
     air_changes_per_hour: Optional[float] = None
 
+    # Real 24-hour weather profile (hour 0..23) from the Node backend's
+    # weather service — live or a chosen historical week. When present these
+    # replace the built-in CLIMATE_HOURLY table entirely.
+    ambient_hourly_c: Optional[List[float]] = None
+    solar_hourly_w_m2: Optional[List[float]] = None
+
+    # For solar geometry: site latitude and the day of year the weather is for.
+    latitude: Optional[float] = None
+    day_of_year: Optional[int] = None
+
+    # Openings in the front (orientation-facing) wall.
+    doors: Optional[int] = None
+    windows: Optional[int] = None
+
     # User-typed custom material properties — used in place of the built-in
     # material property table when materialCombo contains a 'custom' token.
     custom_conductivity_w_m_k: Optional[float] = None
