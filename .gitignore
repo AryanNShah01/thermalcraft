@@ -30,7 +30,9 @@ file.lock
 .idea/
 
 # Local SQLite run history
-server/data/*.db
+server/data/
 
 # OS
 Thumbs.db
+# Local tooling
+.claude/
